@@ -4,6 +4,6 @@
 // (supabase-setup.sql) only let it read scores and add new ones.
 // Leave these empty to play without the online leaderboard.
 window.SUDOKU_CONFIG = {
-  SUPABASE_URL: '',      // e.g. 'https://abcdefghijkl.supabase.co'
-  SUPABASE_ANON_KEY: ''  // the long 'anon' public key, or a 'sb_publishable_...' key
+  SUPABASE_URL: 'https://buxqdnolorubtpzlwqcg.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_v-solzSqxcAtuMW9nfloWw_JgFg27fl'
 };

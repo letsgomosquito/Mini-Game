@@ -85,7 +85,24 @@
   .hist-wrap { max-height: 420px; overflow-y: auto; }
   .row-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
   .row-actions button { font-size: 13px; padding: 6px 10px; }
+  .side { display: grid; gap: 16px; width: 100%; }
+  .tabs { display: flex; gap: 4px; margin: 12px 0; flex-wrap: wrap; }
+  .tabs button { flex: 1 1 0; padding: 6px 8px; font-size: 14px; }
+  tr.me td { background: var(--accent-soft); font-weight: 600; }
+  td.name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-note { color: var(--muted); font-size: 13px; margin-top: 8px; min-height: 18px; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink);
+           padding: 20px; width: min(360px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 4px; font-size: 20px; }
+  dialog p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  dialog input { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+                 border-radius: 8px; padding: 10px 12px; }
+  dialog input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  dialog .err { color: var(--error); font-size: 13px; min-height: 18px; margin-top: 6px; }
 </style>
+<script src="config.js"></script>
 </head>
 <body>
 <main>
@@ -116,8 +133,27 @@
     <div class="status" id="status" role="status"></div>
   </section>
 
+  <div class="side">
   <aside>
-    <h2>Completed games</h2>
+    <h2>Leaderboard</h2>
+    <p class="sub" style="margin:0">Fastest solves from every player. Fewer hints breaks a tie.</p>
+    <div class="tabs" id="lbTabs">
+      <button data-level="easy">Easy</button>
+      <button data-level="medium">Medium</button>
+      <button data-level="hard">Hard</button>
+      <button data-level="expert">Expert</button>
+    </div>
+    <div class="hist-wrap">
+      <table>
+        <thead><tr><th>Rank</th><th>Player</th><th>Time</th><th>Hints</th><th>Date</th></tr></thead>
+        <tbody id="leaderboard"></tbody>
+      </table>
+    </div>
+    <div class="lb-note" id="lbNote"></div>
+  </aside>
+
+  <aside>
+    <h2>Your completed games</h2>
     <p class="sub" style="margin:0">Each finished puzzle is saved with its end time in this browser.</p>
     <div class="stats">
       <div class="stat"><b id="statCount">0</b><small>Completed</small></div>
@@ -133,7 +169,22 @@
     </div>
     <div class="row-actions"><button id="clearHistory">Clear history</button></div>
   </aside>
+  </div>
 </main>
+
+<dialog id="nameDialog">
+  <form method="dialog" id="nameForm">
+    <h3>Solved! 🎉</h3>
+    <p id="nameSummary"></p>
+    <label for="playerName" style="font-size:14px;font-weight:600">Your name for the leaderboard</label>
+    <input id="playerName" maxlength="20" autocomplete="nickname" placeholder="e.g. Alex" required>
+    <div class="err" id="nameErr"></div>
+    <div class="actions">
+      <button type="button" id="nameSkip">Skip</button>
+      <button type="submit" class="primary" id="nameSubmit">Submit score</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
 (() => {
@@ -328,7 +379,100 @@
     $('status').textContent = `Solved in ${fmt(S.elapsed)} — finished at ${end.toLocaleString()}`;
     $('status').className = 'status ok';
     renderHistory();
+    askName({ level: S.level, seconds: Math.round(S.elapsed), hints: S.hints, ended_at: end.toISOString() });
   }
+
+  // ---------- Online leaderboard (Supabase) ----------
+  const CFG = window.SUDOKU_CONFIG || {};
+  const LB_URL = (CFG.SUPABASE_URL || '').replace(/\/+$/, '');
+  const LB_KEY = CFG.SUPABASE_ANON_KEY || '';
+  const LB_ON = !!(LB_URL && LB_KEY);
+  const NAME_KEY = 'sudoku.name';
+  let lbLevel = 'medium', myScoreId = null, pendingScore = null;
+
+  function lbHeaders(extra) {
+    const h = { apikey: LB_KEY, 'Content-Type': 'application/json', ...extra };
+    if (LB_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + LB_KEY; // legacy JWT anon key
+    return h;
+  }
+  async function lbFetch(path, opts = {}) {
+    const res = await fetch(`${LB_URL}/rest/v1/${path}`, { ...opts, headers: lbHeaders(opts.headers) });
+    if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => '')}`.slice(0, 200));
+    return res;
+  }
+
+  async function loadLeaderboard(level = lbLevel) {
+    lbLevel = level;
+    [...$('lbTabs').children].forEach(b => b.classList.toggle('on', b.dataset.level === level));
+    const tb = $('leaderboard'), note = $('lbNote');
+    tb.innerHTML = '';
+    if (!LB_ON) { note.textContent = 'The online leaderboard isn\'t set up yet (see config.js).'; return; }
+    note.textContent = 'Loading…';
+    try {
+      const rows = await (await lbFetch(`scores?select=id,name,seconds,hints,ended_at&level=eq.${level}` +
+        `&order=seconds.asc,hints.asc,ended_at.asc&limit=20`)).json();
+      if (level !== lbLevel) return;
+      note.textContent = rows.length ? '' : 'No scores yet. Be the first!';
+      rows.forEach((r, k) => {
+        const tr = document.createElement('tr');
+        if (r.id === myScoreId) tr.className = 'me';
+        const cells = [k + 1, r.name, fmt(r.seconds), r.hints,
+          new Date(r.ended_at).toLocaleDateString([], { dateStyle: 'medium' })];
+        cells.forEach((v, j) => { const td = document.createElement('td'); td.textContent = v;
+          td.className = j === 1 ? 'name' : 'num'; if (j === 1) td.title = r.name; tr.appendChild(td); });
+        tb.appendChild(tr);
+      });
+    } catch (e) {
+      note.textContent = 'Couldn\'t load the leaderboard. Check your connection and try again.';
+      console.error('Leaderboard load failed:', e);
+    }
+  }
+
+  async function rankOf(score) {
+    const q = `scores?select=id&level=eq.${score.level}` +
+      `&or=(seconds.lt.${score.seconds},and(seconds.eq.${score.seconds},hints.lt.${score.hints}))`;
+    const res = await lbFetch(q, { method: 'HEAD', headers: { Prefer: 'count=exact', Range: '0-0' } });
+    const total = (res.headers.get('content-range') || '').split('/')[1];
+    return total && total !== '*' ? +total + 1 : null;
+  }
+
+  function askName(score) {
+    pendingScore = score;
+    const cap = score.level[0].toUpperCase() + score.level.slice(1);
+    $('nameSummary').textContent = `${cap} puzzle in ${fmt(score.seconds)}` +
+      (score.hints ? ` with ${score.hints} hint${score.hints > 1 ? 's' : ''}.` : ' with no hints.');
+    $('nameErr').textContent = '';
+    $('nameSubmit').disabled = false;
+    try { $('playerName').value = localStorage.getItem(NAME_KEY) || ''; } catch {}
+    if (!LB_ON) { $('nameErr').textContent = 'The online leaderboard isn\'t set up yet, so your score can\'t be shared.'; $('nameSubmit').disabled = true; }
+    if (score.seconds < 20) { $('nameErr').textContent = 'Times under 20 seconds can\'t go on the leaderboard.'; $('nameSubmit').disabled = true; }
+    $('nameDialog').showModal();
+    $('playerName').focus(); $('playerName').select();
+  }
+
+  $('nameForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('playerName').value.trim().replace(/\s+/g, ' ');
+    if (!name) { $('nameErr').textContent = 'Please enter a name.'; return; }
+    if (!pendingScore || !LB_ON || pendingScore.seconds < 20) return;
+    try { localStorage.setItem(NAME_KEY, name); } catch {}
+    $('nameSubmit').disabled = true; $('nameErr').textContent = 'Submitting…';
+    try {
+      const [row] = await (await lbFetch('scores?select=id', { method: 'POST',
+        headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name, ...pendingScore }) })).json();
+      myScoreId = row && row.id;
+      const score = pendingScore; pendingScore = null;
+      $('nameDialog').close();
+      await loadLeaderboard(score.level);
+      try { const r = await rankOf(score); if (r) $('lbNote').textContent = `${name}, you're #${r} on ${score.level}!`; } catch {}
+    } catch (err) {
+      console.error('Score submit failed:', err);
+      $('nameErr').textContent = 'Couldn\'t submit your score. Check your connection and try again.';
+      $('nameSubmit').disabled = false;
+    }
+  });
+  $('nameSkip').addEventListener('click', () => { pendingScore = null; $('nameDialog').close(); });
+  $('lbTabs').addEventListener('click', e => { const l = e.target.dataset && e.target.dataset.level; if (l) loadLeaderboard(l); });
 
   // ---------- History ----------
   function renderHistory() {
@@ -360,7 +504,7 @@
   $('clearHistory').addEventListener('click', () => { if (confirm('Delete all completed-game records?')) { saveHistory([]); renderHistory(); } });
 
   document.addEventListener('keydown', e => {
-    if (!S || e.target.tagName === 'SELECT') return;
+    if (!S || ['SELECT', 'INPUT'].includes(e.target.tagName) || $('nameDialog').open) return;
     const k = e.key;
     if (/^[1-9]$/.test(k)) { input(+k); e.preventDefault(); }
     else if (k === 'Backspace' || k === 'Delete' || k === '0') { erase(); e.preventDefault(); }
@@ -382,6 +526,7 @@
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { S = null; }
   if (S && S.solution && !S.done) { render(); startTimer(); }
   else newGame();
+  loadLeaderboard(S && S.level || $('difficulty').value);
 })();
 </script>
 </body>

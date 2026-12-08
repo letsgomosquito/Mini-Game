@@ -2,532 +2,177 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sudoku</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game Corner</title>
+<meta name="description" content="Free browser games: Sudoku and Canyon Dash. Play on phone or desktop and compete on the leaderboards.">
 <style>
   :root {
-    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70;
-    --line: #c9c7c0; --thick: #1d1d1f; --accent: #2f6fde; --accent-soft: #dde8fb;
-    --peer: #eeede8; --same: #cddcf7; --given: #1d1d1f; --user: #2f6fde;
-    --error: #d23c3c; --error-soft: #fbe3e3; --ok: #2e8b57;
+    --bg: #f5f1ea; --bg2: #ece5d9; --card: #ffffff; --ink: #1f1a17; --muted: #6f655c; --line: #e2d9cc;
+    --accent: #e8642c; --shadow: 0 1px 2px rgba(40,25,10,.06), 0 8px 24px rgba(40,25,10,.08);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141416; --panel: #1e1e22; --ink: #ececef; --muted: #9a9aa2;
-      --line: #3a3a40; --thick: #c9c9cf; --accent: #6b9bf2; --accent-soft: #263552;
-      --peer: #26262b; --same: #2d3d5e; --given: #ececef; --user: #8db4ff;
-      --error: #ff6b6b; --error-soft: #4a2626; --ok: #5cc98a;
+      --bg: #15121a; --bg2: #1d1924; --card: #221e2a; --ink: #f3eee8; --muted: #a99fae; --line: #332d3c;
+      --accent: #ff8a4c; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
     }
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: flex; justify-content: center; padding: 24px 16px 48px;
+    margin: 0; min-height: 100vh; color: var(--ink);
+    background: radial-gradient(1200px 500px at 50% -150px, var(--bg2), var(--bg)) fixed, var(--bg);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: max(28px, env(safe-area-inset-top)) 16px 48px;
   }
-  main { width: 100%; max-width: 980px; display: grid; gap: 24px;
-         grid-template-columns: minmax(0, 520px) minmax(0, 1fr); align-items: start; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; justify-items: center; } }
-  h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.02em; }
-  .sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
-  .game { width: 100%; max-width: 520px; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .timer { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 600; }
-  select, button {
-    font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
-    border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  .wrap { max-width: 980px; margin: 0 auto; }
+  header { text-align: center; margin: 8px 0 28px; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; letter-spacing: .12em;
+          text-transform: uppercase; color: var(--accent); }
+  .logo i { width: 10px; height: 10px; border-radius: 3px; background: var(--accent); display: inline-block; transform: rotate(45deg); }
+  h1 { margin: 6px 0 6px; font-size: clamp(32px, 7vw, 52px); letter-spacing: -0.03em; line-height: 1.05; }
+  header p { margin: 0 auto; max-width: 520px; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+  .game {
+    display: flex; flex-direction: column; text-decoration: none; color: inherit; background: var(--card);
+    border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow);
+    transition: transform .18s ease, box-shadow .18s ease; -webkit-tap-highlight-color: transparent;
   }
-  button:hover, select:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button.on { background: var(--accent-soft); border-color: var(--accent); }
-  .board {
-    display: grid; grid-template-columns: repeat(9, 1fr); width: 100%; aspect-ratio: 1;
-    border: 2px solid var(--thick); border-radius: 6px; overflow: hidden; background: var(--panel);
-    user-select: none;
-  }
-  .cell {
-    position: relative; display: flex; align-items: center; justify-content: center;
-    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
-    font-size: clamp(18px, 5.2vw, 30px); cursor: pointer; background: var(--panel);
-  }
-  .cell:nth-child(9n) { border-right: none; }
-  .cell.c2, .cell.c5 { border-right: 2px solid var(--thick); }
-  .cell.r2, .cell.r5 { border-bottom: 2px solid var(--thick); }
-  .cell.r8 { border-bottom: none; }
-  .cell.given { color: var(--given); font-weight: 600; }
-  .cell.user { color: var(--user); }
-  .cell.peer { background: var(--peer); }
-  .cell.same { background: var(--same); }
-  .cell.sel { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
-  .cell.err { color: var(--error); background: var(--error-soft); }
-  .notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(3, 1fr);
-           font-size: clamp(8px, 1.8vw, 11px); color: var(--muted); line-height: 1; }
-  .notes span { display: flex; align-items: center; justify-content: center; }
-  .pad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin-top: 12px; }
-  .pad button { padding: 10px 0; font-size: 20px; font-weight: 600; }
-  .pad button .left { display: block; font-size: 10px; font-weight: 400; color: var(--muted); }
-  .pad button:disabled { opacity: .35; cursor: default; }
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .tools button { flex: 1 1 auto; }
-  .status { margin-top: 12px; min-height: 24px; font-weight: 600; }
-  .status.ok { color: var(--ok); }
-  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: 100%; }
-  aside h2 { margin: 0 0 4px; font-size: 18px; }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 16px; }
-  .stat { background: var(--bg); border-radius: 8px; padding: 8px; text-align: center; }
-  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
-  .stat small { color: var(--muted); font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
-  td.num { font-variant-numeric: tabular-nums; }
-  .empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
-  .hist-wrap { max-height: 420px; overflow-y: auto; }
-  .row-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
-  .row-actions button { font-size: 13px; padding: 6px 10px; }
-  .side { display: grid; gap: 16px; width: 100%; }
-  .tabs { display: flex; gap: 4px; margin: 12px 0; flex-wrap: wrap; }
-  .tabs button { flex: 1 1 0; padding: 6px 8px; font-size: 14px; }
-  tr.me td { background: var(--accent-soft); font-weight: 600; }
-  td.name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lb-note { color: var(--muted); font-size: 13px; margin-top: 8px; min-height: 18px; }
-  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink);
-           padding: 20px; width: min(360px, calc(100vw - 32px)); }
-  dialog::backdrop { background: rgba(0,0,0,.45); }
-  dialog h3 { margin: 0 0 4px; font-size: 20px; }
-  dialog p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
-  dialog input { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
-                 border-radius: 8px; padding: 10px 12px; }
-  dialog input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
-  dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
-  dialog .err { color: var(--error); font-size: 13px; min-height: 18px; margin-top: 6px; }
+  .game:hover { transform: translateY(-4px); box-shadow: var(--shadow), 0 18px 40px rgba(40,25,10,.12); }
+  .game:active { transform: translateY(-1px) scale(.99); }
+  .game:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .thumb { aspect-ratio: 16 / 10; position: relative; overflow: hidden; }
+  .thumb svg { display: block; width: 100%; height: 100%; }
+  .info { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .info h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; white-space: nowrap; }
+  .tag { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--bg2); color: var(--muted); white-space: nowrap; }
+  .info p { margin: 0; color: var(--muted); font-size: 15px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 10px; }
+  .mine { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mine b { color: var(--ink); }
+  .play { font-weight: 800; font-size: 15px; color: #fff; background: var(--accent); border-radius: 999px; padding: 8px 16px; white-space: nowrap; }
+  .soon { border-style: dashed; box-shadow: none; background: transparent; justify-content: center; align-items: center;
+          text-align: center; padding: 28px; min-height: 200px; color: var(--muted); cursor: default; }
+  .soon:hover { transform: none; box-shadow: none; }
+  .soon b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 36px; }
 </style>
-<script src="config.js"></script>
 </head>
 <body>
-<main>
-  <section class="game">
-    <h1>Sudoku</h1>
-    <p class="sub">Fill every row, column and 3×3 box with the digits 1–9.</p>
-    <div class="bar">
-      <div class="timer" id="timer" aria-live="off">00:00</div>
-      <div style="display:flex;gap:8px">
-        <select id="difficulty" aria-label="Difficulty">
-          <option value="easy">Easy</option>
-          <option value="medium" selected>Medium</option>
-          <option value="hard">Hard</option>
-          <option value="expert">Expert</option>
-        </select>
-        <button class="primary" id="newGame">New game</button>
+<div class="wrap">
+  <header>
+    <div class="logo"><i></i> Game Corner <i></i></div>
+    <h1>Pick a game</h1>
+    <p>Free games that run in your browser on phone or desktop. Finish a game, add your name, and see how you rank against other players.</p>
+  </header>
+
+  <main class="grid">
+    <a class="game" href="sudoku/" aria-label="Play Sudoku">
+      <div class="thumb">
+        <svg viewBox="0 0 320 200" role="img" aria-label="Sudoku grid">
+          <defs>
+            <linearGradient id="sbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe9fd"/><stop offset="1" stop-color="#b9cdf7"/></linearGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#sbg)"/>
+          <circle cx="40" cy="30" r="60" fill="#ffffff" opacity=".35"/>
+          <circle cx="300" cy="190" r="70" fill="#2f6fde" opacity=".12"/>
+          <g transform="translate(85 18) rotate(-4 75 82)">
+            <rect x="0" y="0" width="164" height="164" rx="10" fill="#fff" stroke="#1d1d1f" stroke-width="3"/>
+            <g stroke="#c9c7c0" stroke-width="1">
+              <path d="M18.2 0v164M36.4 0v164M72.9 0v164M91.1 0v164M127.6 0v164M145.8 0v164"/>
+              <path d="M0 18.2h164M0 36.4h164M0 72.9h164M0 91.1h164M0 127.6h164M0 145.8h164"/>
+            </g>
+            <g stroke="#1d1d1f" stroke-width="2.5"><path d="M54.7 0v164M109.3 0v164M0 54.7h164M0 109.3h164"/></g>
+            <rect x="55.9" y="56" width="17" height="16.9" fill="#dde8fb"/>
+            <g font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#1d1d1f" text-anchor="middle">
+              <text x="9.1" y="14">5</text><text x="27.3" y="14">3</text><text x="82" y="14">7</text>
+              <text x="9.1" y="32">6</text><text x="100" y="32">1</text><text x="118.4" y="32">9</text><text x="136.7" y="32">5</text>
+              <text x="27.3" y="50">9</text><text x="45.6" y="50">8</text><text x="154.9" y="50">6</text>
+              <text x="9.1" y="87">8</text><text x="82" y="87">6</text><text x="154.9" y="87">3</text>
+              <text x="9.1" y="105">4</text><text x="63.8" y="105">8</text><text x="100" y="105">3</text><text x="154.9" y="105">1</text>
+              <text x="9.1" y="123">7</text><text x="82" y="123">2</text><text x="154.9" y="123">6</text>
+              <text x="27.3" y="141">6</text><text x="118.4" y="141">2</text><text x="136.7" y="141">8</text>
+              <text x="82" y="160">8</text><text x="136.7" y="160">7</text><text x="154.9" y="160">9</text>
+            </g>
+            <text x="63.8" y="69" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#2f6fde" text-anchor="middle">2</text>
+          </g>
+        </svg>
       </div>
-    </div>
-    <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
-    <div class="pad" id="pad"></div>
-    <div class="tools">
-      <button id="undo">Undo</button>
-      <button id="erase">Erase</button>
-      <button id="notes">Notes: off</button>
-      <button id="hint">Hint</button>
-      <button id="pause">Pause</button>
-    </div>
-    <div class="status" id="status" role="status"></div>
-  </section>
+      <div class="info">
+        <div class="row"><h2>Sudoku</h2><span class="tag">Puzzle</span></div>
+        <p>The classic number puzzle with four difficulty levels, notes, hints and a fastest-times leaderboard.</p>
+        <div class="foot"><span class="mine" id="sudokuMine">New player</span><span class="play">Play ›</span></div>
+      </div>
+    </a>
 
-  <div class="side">
-  <aside>
-    <h2>Leaderboard</h2>
-    <p class="sub" style="margin:0">Fastest solves from every player. Fewer hints breaks a tie.</p>
-    <div class="tabs" id="lbTabs">
-      <button data-level="easy">Easy</button>
-      <button data-level="medium">Medium</button>
-      <button data-level="hard">Hard</button>
-      <button data-level="expert">Expert</button>
-    </div>
-    <div class="hist-wrap">
-      <table>
-        <thead><tr><th>Rank</th><th>Player</th><th>Time</th><th>Hints</th><th>Date</th></tr></thead>
-        <tbody id="leaderboard"></tbody>
-      </table>
-    </div>
-    <div class="lb-note" id="lbNote"></div>
-  </aside>
+    <a class="game" href="canyon-dash/" aria-label="Play Canyon Dash">
+      <div class="thumb">
+        <svg viewBox="0 0 320 200" role="img" aria-label="A runner on a canyon ledge at sunset">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2b1530"/><stop offset=".5" stop-color="#7a2f4f"/><stop offset=".85" stop-color="#e0704f"/><stop offset="1" stop-color="#ffc07a"/>
+            </linearGradient>
+            <linearGradient id="chasm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9835c"/><stop offset=".35" stop-color="#8a3f37"/><stop offset="1" stop-color="#2a1014"/></linearGradient>
+            <radialGradient id="sun"><stop offset="0" stop-color="#ffe6aa" stop-opacity=".8"/><stop offset="1" stop-color="#ffaa6e" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="320" height="80" fill="url(#sky)"/>
+          <circle cx="160" cy="70" r="70" fill="url(#sun)"/>
+          <circle cx="160" cy="70" r="14" fill="#fff1c9"/>
+          <path d="M0 80 L0 60 L18 57 L52 58 L60 80 Z M70 80 L80 50 L128 48 L136 80 Z M190 80 L198 54 L250 56 L262 80 Z M270 80 L280 62 L320 60 L320 80 Z" fill="#c66a55"/>
+          <path d="M-5 80 L5 68 L40 69 L46 80 Z M215 80 L222 70 L262 70 L270 80 Z" fill="#8c3b40"/>
+          <rect y="80" width="320" height="120" fill="url(#chasm)"/>
+          <path d="M150 80 L170 80 L300 200 L20 200 Z" fill="#d9a777"/>
+          <path d="M150 80 L153 80 L44 200 L20 200 Z M167 80 L170 80 L300 200 L276 200 Z" fill="#8d5a3b"/>
+          <g fill="#f1cfa4"><path d="M156.6 90 L157.6 90 L150 116 L146 116 Z M154.6 128 L155.9 128 L143 165 L138 165 Z"/>
+            <path d="M162.4 90 L163.4 90 L174 116 L170 116 Z M164.1 128 L165.4 128 L182 165 L177 165 Z"/></g>
+          <path d="M96 80 L104 80 L112 200 L60 200 Z" fill="#93473c"/>
+          <path d="M228 80 L236 80 L274 200 L226 200 Z" fill="#b65d48"/>
+          <ellipse cx="173" cy="99" rx="9" ry="2.5" fill="#5d3a2b" opacity=".4"/>
+          <path d="M165 99 C165 93 169 90 173 90 C177 90 181 93 181 99 Z" fill="#9a6a4f"/>
+          <g transform="translate(206 120) rotate(45)"><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#3fd6c4"/></g>
+          <circle cx="206" cy="120" r="14" fill="#7ff5e4" opacity=".25"/>
+          <g transform="translate(150 186)">
+            <ellipse cx="0" cy="0" rx="22" ry="4" fill="#3c1910" opacity=".35"/>
+            <path d="M-6 -36 L-8 -2 M6 -36 L8 -10" stroke="#3a2a4a" stroke-width="7" stroke-linecap="round"/>
+            <path d="M-12 -62 L-16 -46 M12 -62 L16 -40" stroke="#d89a6a" stroke-width="5" stroke-linecap="round"/>
+            <rect x="-12" y="-66" width="24" height="32" rx="6" fill="#1fa595"/>
+            <rect x="-8" y="-62" width="16" height="18" rx="3" fill="#8a5530"/>
+            <path d="M2 -66 Q14 -62 18 -52" stroke="#ff7a3d" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <circle cx="0" cy="-74" r="8" fill="#d89a6a"/>
+            <path d="M-8 -74 A8 8 0 0 1 8 -74 Z" fill="#3b2318"/>
+            <rect x="-8.5" y="-78" width="17" height="3" fill="#ff7a3d"/>
+          </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="row"><h2>Canyon Dash</h2><span class="tag">Endless runner</span></div>
+        <p>Sprint along a canyon ledge at sunset. Swipe to dodge, jump and slide, collect gems and go as far as you can.</p>
+        <div class="foot"><span class="mine" id="canyonMine">New player</span><span class="play">Play ›</span></div>
+      </div>
+    </a>
 
-  <aside>
-    <h2>Your completed games</h2>
-    <p class="sub" style="margin:0">Each finished puzzle is saved with its end time in this browser.</p>
-    <div class="stats">
-      <div class="stat"><b id="statCount">0</b><small>Completed</small></div>
-      <div class="stat"><b id="statBest">–</b><small>Best time</small></div>
-      <div class="stat"><b id="statAvg">–</b><small>Average</small></div>
+    <div class="game soon" aria-hidden="true">
+      <div><b>More games coming soon</b>New games will appear here.</div>
     </div>
-    <div class="hist-wrap">
-      <table>
-        <thead><tr><th>#</th><th>End time</th><th>Level</th><th>Duration</th><th>Hints</th></tr></thead>
-        <tbody id="history"></tbody>
-      </table>
-      <div class="empty" id="historyEmpty">No completed games yet.</div>
-    </div>
-    <div class="row-actions"><button id="clearHistory">Clear history</button></div>
-  </aside>
-  </div>
-</main>
+  </main>
 
-<dialog id="nameDialog">
-  <form method="dialog" id="nameForm">
-    <h3>Solved! 🎉</h3>
-    <p id="nameSummary"></p>
-    <label for="playerName" style="font-size:14px;font-weight:600">Your name for the leaderboard</label>
-    <input id="playerName" maxlength="20" autocomplete="nickname" placeholder="e.g. Alex" required>
-    <div class="err" id="nameErr"></div>
-    <div class="actions">
-      <button type="button" id="nameSkip">Skip</button>
-      <button type="submit" class="primary" id="nameSubmit">Submit score</button>
-    </div>
-  </form>
-</dialog>
-
+  <footer>Your progress is saved in this browser. Leaderboards are shared with every player.</footer>
+</div>
 <script>
-(() => {
-  const HISTORY_KEY = 'sudoku.history.v1';
-  const SAVE_KEY = 'sudoku.current.v1';
-  const CLUES = { easy: 40, medium: 32, hard: 27, expert: 23 };
-
-  // ---------- Puzzle generation ----------
-  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const canPlace = (g, i, n) => {
-    const r = Math.floor(i / 9), c = i % 9, br = r - r % 3, bc = c - c % 3;
-    for (let k = 0; k < 9; k++) {
-      if (g[r * 9 + k] === n || g[k * 9 + c] === n) return false;
-      if (g[(br + Math.floor(k / 3)) * 9 + bc + k % 3] === n) return false;
-    }
-    return true;
-  };
-  function fill(g) {
-    const i = g.indexOf(0);
-    if (i < 0) return true;
-    for (const n of shuffle([1,2,3,4,5,6,7,8,9])) {
-      if (canPlace(g, i, n)) { g[i] = n; if (fill(g)) return true; g[i] = 0; }
-    }
-    return false;
-  }
-  function countSolutions(g, limit = 2) {
-    let best = -1, bestCount = 10;
-    for (let i = 0; i < 81; i++) {
-      if (g[i]) continue;
-      let cnt = 0;
-      for (let n = 1; n <= 9; n++) if (canPlace(g, i, n)) cnt++;
-      if (cnt < bestCount) { best = i; bestCount = cnt; if (cnt === 0) return 0; }
-    }
-    if (best < 0) return 1;
-    let total = 0;
-    for (let n = 1; n <= 9 && total < limit; n++) {
-      if (canPlace(g, best, n)) { g[best] = n; total += countSolutions(g, limit - total); g[best] = 0; }
-    }
-    return total;
-  }
-  function generate(level) {
-    const solution = Array(81).fill(0); fill(solution);
-    const puzzle = solution.slice();
-    let filled = 81;
-    for (const i of shuffle([...Array(81).keys()])) {
-      if (filled <= CLUES[level]) break;
-      const keep = puzzle[i]; puzzle[i] = 0;
-      if (countSolutions(puzzle.slice()) !== 1) puzzle[i] = keep; else filled--;
-    }
-    return { puzzle, solution };
-  }
-
-  // ---------- State ----------
-  let S = null; // { level, puzzle, solution, values, notes, elapsed, hints, done }
-  let selected = -1, notesMode = false, paused = false, undoStack = [], tick = null, lastTs = 0;
-
-  const $ = id => document.getElementById(id);
-  const boardEl = $('board'), padEl = $('pad');
-  const fmt = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-    return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
-
-  const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {} };
-  const loadHistory = () => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch { return []; } };
-  const saveHistory = h => { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch {} };
-
-  function newGame() {
-    const level = $('difficulty').value;
-    $('status').textContent = 'Generating…'; $('status').className = 'status';
-    setTimeout(() => {
-      const { puzzle, solution } = generate(level);
-      S = { level, puzzle, solution, values: puzzle.slice(), notes: Array.from({ length: 81 }, () => []),
-            elapsed: 0, hints: 0, done: false, startedAt: Date.now() };
-      selected = -1; undoStack = []; paused = false;
-      $('status').textContent = '';
-      save(); render(); startTimer();
-    }, 10);
-  }
-
-  // ---------- Timer ----------
-  function startTimer() {
-    clearInterval(tick); lastTs = performance.now();
-    tick = setInterval(() => {
-      const now = performance.now();
-      if (S && !S.done && !paused && !document.hidden) { S.elapsed += (now - lastTs) / 1000; }
-      lastTs = now;
-      $('timer').textContent = fmt(S ? S.elapsed : 0);
-      if (Math.floor(now / 5000) !== Math.floor((now - 250) / 5000)) save();
-    }, 250);
-  }
-
-  // ---------- Rendering ----------
-  function buildBoard() {
-    boardEl.innerHTML = '';
-    for (let i = 0; i < 81; i++) {
-      const d = document.createElement('div');
-      d.className = `cell r${Math.floor(i / 9)} c${i % 9}`;
-      d.setAttribute('role', 'gridcell');
-      d.addEventListener('click', () => { selected = i; render(); });
-      boardEl.appendChild(d);
-    }
-    padEl.innerHTML = '';
-    for (let n = 1; n <= 9; n++) {
-      const b = document.createElement('button');
-      b.dataset.n = n;
-      b.addEventListener('click', () => input(n));
-      padEl.appendChild(b);
-    }
-  }
-  const peers = i => { const r = Math.floor(i / 9), c = i % 9;
-    return j => { const r2 = Math.floor(j / 9), c2 = j % 9;
-      return r2 === r || c2 === c || (Math.floor(r2 / 3) === Math.floor(r / 3) && Math.floor(c2 / 3) === Math.floor(c / 3)); }; };
-  const conflict = (i) => { const v = S.values[i]; if (!v) return false;
-    const isPeer = peers(i); for (let j = 0; j < 81; j++) if (j !== i && isPeer(j) && S.values[j] === v) return true; return false; };
-
-  function render() {
-    if (!S) return;
-    const cells = boardEl.children;
-    const isPeer = selected >= 0 ? peers(selected) : () => false;
-    const selVal = selected >= 0 ? S.values[selected] : 0;
-    for (let i = 0; i < 81; i++) {
-      const el = cells[i], v = S.values[i], given = S.puzzle[i] !== 0;
-      el.classList.toggle('given', given);
-      el.classList.toggle('user', !given && v !== 0);
-      el.classList.toggle('sel', i === selected);
-      el.classList.toggle('peer', i !== selected && isPeer(i));
-      el.classList.toggle('same', i !== selected && selVal !== 0 && v === selVal);
-      el.classList.toggle('err', !given && v !== 0 && conflict(i));
-      if (paused && !S.done) { el.textContent = ''; continue; }
-      if (v) el.textContent = v;
-      else if (S.notes[i].length) {
-        el.innerHTML = '<div class="notes">' + [1,2,3,4,5,6,7,8,9].map(n => `<span>${S.notes[i].includes(n) ? n : ''}</span>`).join('') + '</div>';
-      } else el.textContent = '';
-      el.setAttribute('aria-label', `Row ${Math.floor(i / 9) + 1}, column ${i % 9 + 1}${v ? ', ' + v : ', empty'}`);
-    }
-    const counts = Array(10).fill(0); S.values.forEach(v => counts[v]++);
-    [...padEl.children].forEach(b => { const n = +b.dataset.n, left = 9 - counts[n];
-      b.innerHTML = `${n}<span class="left">${left > 0 ? left : '✓'}</span>`; b.disabled = left <= 0 && !notesMode || S.done || paused; });
-    $('notes').textContent = 'Notes: ' + (notesMode ? 'on' : 'off');
-    $('notes').classList.toggle('on', notesMode);
-    $('pause').textContent = paused ? 'Resume' : 'Pause';
-    $('timer').textContent = fmt(S.elapsed);
-    $('difficulty').value = S.level;
-  }
-
-  // ---------- Input ----------
-  function editable() { return S && !S.done && !paused && selected >= 0 && S.puzzle[selected] === 0; }
-  function pushUndo() { undoStack.push({ i: selected, v: S.values[selected], notes: S.notes[selected].slice() }); if (undoStack.length > 200) undoStack.shift(); }
-
-  function input(n) {
-    if (!editable()) return;
-    pushUndo();
-    if (notesMode) {
-      if (S.values[selected]) return;
-      const ns = S.notes[selected];
-      S.notes[selected] = ns.includes(n) ? ns.filter(x => x !== n) : [...ns, n].sort();
-    } else {
-      S.values[selected] = S.values[selected] === n ? 0 : n;
-      S.notes[selected] = [];
-      if (S.values[selected]) {
-        const isPeer = peers(selected);
-        for (let j = 0; j < 81; j++) if (isPeer(j)) S.notes[j] = S.notes[j].filter(x => x !== n);
+  (() => {
+    const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
+    const fmt = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+      return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
+    try {
+      const hist = JSON.parse(get('sudoku.history.v1') || '[]');
+      if (hist.length) {
+        const best = Math.min(...hist.map(h => h.seconds));
+        document.getElementById('sudokuMine').innerHTML = `Solved <b>${hist.length}</b> · Best <b>${fmt(best)}</b>`;
       }
-    }
-    afterChange();
-  }
-  function erase() { if (!editable()) return; pushUndo(); S.values[selected] = 0; S.notes[selected] = []; afterChange(); }
-  function undo() {
-    if (!S || S.done || paused || !undoStack.length) return;
-    const u = undoStack.pop(); S.values[u.i] = u.v; S.notes[u.i] = u.notes; selected = u.i; afterChange();
-  }
-  function hint() {
-    if (!S || S.done || paused) return;
-    let i = selected >= 0 && S.puzzle[selected] === 0 && S.values[selected] !== S.solution[selected] ? selected : -1;
-    if (i < 0) { const opts = []; for (let j = 0; j < 81; j++) if (S.values[j] !== S.solution[j]) opts.push(j); if (!opts.length) return; i = opts[Math.floor(Math.random() * opts.length)]; }
-    selected = i; pushUndo();
-    S.values[i] = S.solution[i]; S.notes[i] = []; S.hints++;
-    afterChange();
-  }
-
-  function afterChange() {
-    if (S.values.every((v, i) => v === S.solution[i])) complete();
-    save(); render();
-  }
-
-  function complete() {
-    S.done = true;
-    const end = new Date();
-    const hist = loadHistory();
-    hist.unshift({ endedAt: end.toISOString(), startedAt: new Date(S.startedAt).toISOString(),
-                   level: S.level, seconds: Math.round(S.elapsed), hints: S.hints });
-    saveHistory(hist);
-    $('status').textContent = `Solved in ${fmt(S.elapsed)} — finished at ${end.toLocaleString()}`;
-    $('status').className = 'status ok';
-    renderHistory();
-    askName({ level: S.level, seconds: Math.round(S.elapsed), hints: S.hints, ended_at: end.toISOString() });
-  }
-
-  // ---------- Online leaderboard (Supabase) ----------
-  const CFG = window.SUDOKU_CONFIG || {};
-  const LB_URL = (CFG.SUPABASE_URL || '').replace(/\/+$/, '');
-  const LB_KEY = CFG.SUPABASE_ANON_KEY || '';
-  const LB_ON = !!(LB_URL && LB_KEY);
-  const NAME_KEY = 'sudoku.name';
-  let lbLevel = 'medium', myScoreId = null, pendingScore = null;
-
-  function lbHeaders(extra) {
-    const h = { apikey: LB_KEY, 'Content-Type': 'application/json', ...extra };
-    if (LB_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + LB_KEY; // legacy JWT anon key
-    return h;
-  }
-  async function lbFetch(path, opts = {}) {
-    const res = await fetch(`${LB_URL}/rest/v1/${path}`, { ...opts, headers: lbHeaders(opts.headers) });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => '')}`.slice(0, 200));
-    return res;
-  }
-
-  async function loadLeaderboard(level = lbLevel) {
-    lbLevel = level;
-    [...$('lbTabs').children].forEach(b => b.classList.toggle('on', b.dataset.level === level));
-    const tb = $('leaderboard'), note = $('lbNote');
-    tb.innerHTML = '';
-    if (!LB_ON) { note.textContent = 'The online leaderboard isn\'t set up yet (see config.js).'; return; }
-    note.textContent = 'Loading…';
-    try {
-      const rows = await (await lbFetch(`scores?select=id,name,seconds,hints,ended_at&level=eq.${level}` +
-        `&order=seconds.asc,hints.asc,ended_at.asc&limit=20`)).json();
-      if (level !== lbLevel) return;
-      note.textContent = rows.length ? '' : 'No scores yet. Be the first!';
-      rows.forEach((r, k) => {
-        const tr = document.createElement('tr');
-        if (r.id === myScoreId) tr.className = 'me';
-        const cells = [k + 1, r.name, fmt(r.seconds), r.hints,
-          new Date(r.ended_at).toLocaleDateString([], { dateStyle: 'medium' })];
-        cells.forEach((v, j) => { const td = document.createElement('td'); td.textContent = v;
-          td.className = j === 1 ? 'name' : 'num'; if (j === 1) td.title = r.name; tr.appendChild(td); });
-        tb.appendChild(tr);
-      });
-    } catch (e) {
-      note.textContent = 'Couldn\'t load the leaderboard. Check your connection and try again.';
-      console.error('Leaderboard load failed:', e);
-    }
-  }
-
-  async function rankOf(score) {
-    const q = `scores?select=id&level=eq.${score.level}` +
-      `&or=(seconds.lt.${score.seconds},and(seconds.eq.${score.seconds},hints.lt.${score.hints}))`;
-    const res = await lbFetch(q, { method: 'HEAD', headers: { Prefer: 'count=exact', Range: '0-0' } });
-    const total = (res.headers.get('content-range') || '').split('/')[1];
-    return total && total !== '*' ? +total + 1 : null;
-  }
-
-  function askName(score) {
-    pendingScore = score;
-    const cap = score.level[0].toUpperCase() + score.level.slice(1);
-    $('nameSummary').textContent = `${cap} puzzle in ${fmt(score.seconds)}` +
-      (score.hints ? ` with ${score.hints} hint${score.hints > 1 ? 's' : ''}.` : ' with no hints.');
-    $('nameErr').textContent = '';
-    $('nameSubmit').disabled = false;
-    try { $('playerName').value = localStorage.getItem(NAME_KEY) || ''; } catch {}
-    if (!LB_ON) { $('nameErr').textContent = 'The online leaderboard isn\'t set up yet, so your score can\'t be shared.'; $('nameSubmit').disabled = true; }
-    if (score.seconds < 20) { $('nameErr').textContent = 'Times under 20 seconds can\'t go on the leaderboard.'; $('nameSubmit').disabled = true; }
-    $('nameDialog').showModal();
-    $('playerName').focus(); $('playerName').select();
-  }
-
-  $('nameForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const name = $('playerName').value.trim().replace(/\s+/g, ' ');
-    if (!name) { $('nameErr').textContent = 'Please enter a name.'; return; }
-    if (!pendingScore || !LB_ON || pendingScore.seconds < 20) return;
-    try { localStorage.setItem(NAME_KEY, name); } catch {}
-    $('nameSubmit').disabled = true; $('nameErr').textContent = 'Submitting…';
-    try {
-      const [row] = await (await lbFetch('scores?select=id', { method: 'POST',
-        headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name, ...pendingScore }) })).json();
-      myScoreId = row && row.id;
-      const score = pendingScore; pendingScore = null;
-      $('nameDialog').close();
-      await loadLeaderboard(score.level);
-      try { const r = await rankOf(score); if (r) $('lbNote').textContent = `${name}, you're #${r} on ${score.level}!`; } catch {}
-    } catch (err) {
-      console.error('Score submit failed:', err);
-      $('nameErr').textContent = 'Couldn\'t submit your score. Check your connection and try again.';
-      $('nameSubmit').disabled = false;
-    }
-  });
-  $('nameSkip').addEventListener('click', () => { pendingScore = null; $('nameDialog').close(); });
-  $('lbTabs').addEventListener('click', e => { const l = e.target.dataset && e.target.dataset.level; if (l) loadLeaderboard(l); });
-
-  // ---------- History ----------
-  function renderHistory() {
-    const hist = loadHistory(), tb = $('history');
-    tb.innerHTML = '';
-    $('historyEmpty').style.display = hist.length ? 'none' : 'block';
-    hist.forEach((h, k) => {
-      const tr = document.createElement('tr');
-      const d = new Date(h.endedAt);
-      const cap = h.level[0].toUpperCase() + h.level.slice(1);
-      tr.innerHTML = `<td class="num">${hist.length - k}</td><td class="num" title="${d.toString()}">${d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</td><td>${cap}</td><td class="num">${fmt(h.seconds)}</td><td class="num">${h.hints}</td>`;
-      tb.appendChild(tr);
-    });
-    $('statCount').textContent = hist.length;
-    $('statBest').textContent = hist.length ? fmt(Math.min(...hist.map(h => h.seconds))) : '–';
-    $('statAvg').textContent = hist.length ? fmt(hist.reduce((a, h) => a + h.seconds, 0) / hist.length) : '–';
-  }
-
-  // ---------- Wiring ----------
-  $('newGame').addEventListener('click', () => {
-    if (S && !S.done && S.values.some((v, i) => v !== S.puzzle[i]) && !confirm('Start a new game? Current progress will be lost.')) return;
-    newGame();
-  });
-  $('undo').addEventListener('click', undo);
-  $('erase').addEventListener('click', erase);
-  $('hint').addEventListener('click', hint);
-  $('notes').addEventListener('click', () => { notesMode = !notesMode; render(); });
-  $('pause').addEventListener('click', () => { if (S && !S.done) { paused = !paused; render(); } });
-  $('clearHistory').addEventListener('click', () => { if (confirm('Delete all completed-game records?')) { saveHistory([]); renderHistory(); } });
-
-  document.addEventListener('keydown', e => {
-    if (!S || ['SELECT', 'INPUT'].includes(e.target.tagName) || $('nameDialog').open) return;
-    const k = e.key;
-    if (/^[1-9]$/.test(k)) { input(+k); e.preventDefault(); }
-    else if (k === 'Backspace' || k === 'Delete' || k === '0') { erase(); e.preventDefault(); }
-    else if (k === 'n' || k === 'N') { notesMode = !notesMode; render(); }
-    else if ((k === 'z' || k === 'Z') && (e.ctrlKey || e.metaKey)) { undo(); e.preventDefault(); }
-    else if (k.startsWith('Arrow')) {
-      if (selected < 0) selected = 0;
-      else { let r = Math.floor(selected / 9), c = selected % 9;
-        if (k === 'ArrowUp') r = (r + 8) % 9; if (k === 'ArrowDown') r = (r + 1) % 9;
-        if (k === 'ArrowLeft') c = (c + 8) % 9; if (k === 'ArrowRight') c = (c + 1) % 9;
-        selected = r * 9 + c; }
-      render(); e.preventDefault();
-    }
-  });
-  window.addEventListener('beforeunload', save);
-
-  buildBoard();
-  renderHistory();
-  try { S = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { S = null; }
-  if (S && S.solution && !S.done) { render(); startTimer(); }
-  else newGame();
-  loadLeaderboard(S && S.level || $('difficulty').value);
-})();
+    } catch {}
+    const cBest = +(get('canyon.best') || 0);
+    if (cBest > 0) document.getElementById('canyonMine').innerHTML = `Best score <b>${cBest.toLocaleString()}</b>`;
+  })();
 </script>
 </body>
 </html>

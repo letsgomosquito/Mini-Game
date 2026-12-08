@@ -2,7 +2,7 @@
 
 Free browser games with shared online leaderboards. No build step and no dependencies; every page is plain HTML.
 
-**Play:** https://letsgomosquito.github.io/Sudoku/
+**Play:** https://letsgomosquito.github.io/Mini-Game/
 
 | Path | What it is |
 | --- | --- |

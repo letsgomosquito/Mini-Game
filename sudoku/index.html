@@ -399,7 +399,12 @@
     return h;
   }
   async function lbFetch(path, opts = {}) {
-    const res = await fetch(`${LB_URL}/rest/v1/${path}`, { ...opts, headers: lbHeaders(opts.headers) });
+    // The free database can be slow to wake up, so retry network failures twice.
+    let res;
+    for (let attempt = 0; ; attempt++) {
+      try { res = await fetch(`${LB_URL}/rest/v1/${path}`, { ...opts, headers: lbHeaders(opts.headers) }); break; }
+      catch (e) { if (attempt >= 2) throw e; await new Promise(r => setTimeout(r, 1500 * (attempt + 1))); }
+    }
     if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => '')}`.slice(0, 200));
     return res;
   }

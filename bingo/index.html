@@ -136,8 +136,19 @@
   .card td button.no { animation: shake .28s; }
   @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   .card td.win { background: #ffe58a; }
+  .card td button.sel { box-shadow: inset 0 0 0 4px var(--felt); background: #d5ece6; }
+  .card th span { display: inline-block; min-width: 1.5em; border-radius: 50%; padding: 2px 0; }
+  .card th.got span { background: var(--felt); color: var(--go); }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .acts.one { grid-template-columns: 1fr; }
+  #pick { font-size: 18px; min-height: 58px; padding: 6px 8px; overflow-wrap: anywhere; line-height: 1.2; }
+  #pick.ready { background: var(--on); color: var(--felt2); }
+  #callNote.turn { font-size: 18px; font-weight: 700; color: var(--on); overflow-wrap: anywhere; line-height: 1.25; }
+  #callNote.turn.me { color: var(--go); }
+  .board.b25 { grid-template-columns: repeat(5, 1fr); font-size: 15px; gap: 4px; max-width: 260px; }
+  .board.b25 span { line-height: 34px; }
   .card .free { font-size: 12px; letter-spacing: .04em; }
-  #claim { margin-top: 10px; font-size: 24px; font-weight: 800; letter-spacing: .06em; min-height: 58px; background: var(--felt3); color: var(--on); }
+  #claim { font-size: 24px; font-weight: 800; letter-spacing: .06em; min-height: 58px; background: var(--felt3); color: var(--on); }
   #claim.ready { background: var(--go); color: var(--go-ink); animation: throb .7s ease-in-out infinite alternate; }
   @keyframes throb { to { transform: scale(1.025); } }
   .toast { min-height: 24px; text-align: center; font-size: 14px; font-weight: 600; margin-top: 6px; }
@@ -196,9 +207,10 @@
     <div>
       <h2 style="font-size:16px">How to play</h2>
       <ol class="how">
-        <li>Numbers are called one at a time. Tap them on your card when they come up.</li>
-        <li>Fill a line across, down or diagonally. The centre square is free.</li>
-        <li>Press BINGO! before anyone else does.</li>
+        <li>Everyone's card has the numbers 1 to 25 in a different order.</li>
+        <li>Take turns choosing a number. Everyone marks it on their own card.</li>
+        <li>Each full line, across, down or diagonal, earns a letter of BINGO.</li>
+        <li>Get all five letters, then press BINGO! before anyone else does.</li>
       </ol>
     </div>
   </section>
@@ -228,11 +240,16 @@
       <ul class="players" id="players"></ul>
     </div>
     <div class="stack" id="settings">
-      <fieldset><legend>To win</legend><div class="seg">
+      <fieldset><legend>Who chooses the numbers</legend><div class="seg">
+        <label><input type="radio" name="mode" value="turns"><span>Players, in turn</span></label>
+        <label><input type="radio" name="mode" value="auto"><span>Automatic</span></label>
+      </div></fieldset>
+      <p class="muted" id="turnsNote">Cards use the numbers 1 to 25. The first player to complete 5 lines wins.</p>
+      <fieldset data-auto><legend>To win</legend><div class="seg">
         <label><input type="radio" name="pattern" value="line"><span>One line</span></label>
         <label><input type="radio" name="pattern" value="full"><span>Full card</span></label>
       </div></fieldset>
-      <fieldset><legend>Call a number every</legend><div class="seg">
+      <fieldset data-auto><legend>Call a number every</legend><div class="seg">
         <label><input type="radio" name="speed" value="3000"><span>3 sec</span></label>
         <label><input type="radio" name="speed" value="5000"><span>5 sec</span></label>
         <label><input type="radio" name="speed" value="8000"><span>8 sec</span></label>
@@ -254,12 +271,12 @@
       <span id="now"></span>
       <div class="info"><div class="muted" id="callNote"></div><div class="prev" id="prev"></div></div>
     </div>
-    <div class="timer"><i id="timer"></i></div>
+    <div class="timer" id="timerBox"><i id="timer"></i></div>
     <div id="mine">
       <div class="card"><table aria-label="Your bingo card">
-        <thead><tr><th>B</th><th>I</th><th>N</th><th>G</th><th>O</th></tr></thead><tbody id="card"></tbody>
+        <thead><tr><th><span>B</span></th><th><span>I</span></th><th><span>N</span></th><th><span>G</span></th><th><span>O</span></th></tr></thead><tbody id="card"></tbody>
       </table></div>
-      <button class="full" id="claim">BINGO!</button>
+      <div class="acts" id="acts"><button id="pick"></button><button id="claim">BINGO!</button></div>
     </div>
     <div id="sitout" class="sit" hidden><h2>This round has already started</h2><p class="muted">You'll get a card when the next one begins.</p></div>
     <div class="toast" id="toast" role="status"></div>
@@ -269,7 +286,7 @@
         <label class="check"><input type="checkbox" id="auto">Mark for me</label>
         <label class="check"><input type="checkbox" id="voice">Read aloud</label>
       </div>
-      <div class="hostctl" id="hostctl"><button id="pause">Pause</button><button id="end">End round</button></div>
+      <div class="hostctl" id="hostctl"><button id="pause">Pause</button><button id="skip">Skip turn</button><button id="end">End round</button></div>
       <details id="calledBox"><summary>All called numbers</summary><div class="board" id="board"></div></details>
     </div>
   </section>
@@ -311,12 +328,14 @@
   const CODE_ABC = 'BCDFGHJKMNPQRTVWXY';
   const newId = () => token(10, 'abcdefghijkmnpqrstuvwxyz23456789');
   const letterOf = n => LET[Math.floor((n - 1) / 15)];
+  const say = (n, s) => s.mode === 'turns' ? String(n) : letterOf(n) + ' ' + n; // turn-based numbers have no letter
 
   // A card depends only on the round and the player, so it survives reloads and the host can check it.
-  function cardFor(salt, id) {
+  function cardFor(salt, id, mode) {
     let h = 2166136261;
     for (const ch of salt + ':' + id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
     const rand = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    if (mode === 'turns') { const pool = Array.from({ length: 25 }, (_, i) => i + 1); return pool.map(() => 0).map(() => pool.splice(Math.floor(rand() * pool.length), 1)[0]); }
     const card = Array(25);
     for (let c = 0; c < 5; c++) {
       const pool = Array.from({ length: 15 }, (_, i) => c * 15 + i + 1);
@@ -333,10 +352,15 @@
   const hits = (card, nums) => card.map(n => n === 0 || nums.has(n));
   const winning = (hit, p) => goals(p).find(l => l.every(i => hit[i])) || null;
   const toGo = (hit, p) => Math.min(...goals(p).map(l => l.filter(i => !hit[i]).length));
+  // Where a card stands: has it won, which squares are in finished lines, and how many lines that is.
+  function judge(hit, s) {
+    if (s.mode === 'turns') { const done = LINES.filter(l => l.every(i => hit[i])); return { won: done.length >= 5, cells: done.flat(), lines: done.length }; }
+    const l = winning(hit, s.pattern); return { won: !!l, cells: l || [], lines: 0 };
+  }
 
   // ---------- Live connection (Supabase Realtime broadcast) ----------
   class Room {
-    constructor(code, { ready, msg, down }) { this.topic = 'realtime:mg-bingo:' + code; this.cb = { ready, msg, down }; this.ref = 0; this.fails = 0; this.dead = false; this.up = false; this.open(); }
+    constructor(code, { ready, msg, down }) { this.topic = 'realtime:mg-bingo2:' + code; this.cb = { ready, msg, down }; this.ref = 0; this.fails = 0; this.dead = false; this.up = false; this.open(); }
     open() {
       if (this.dead) return;
       clearTimeout(this.retry); clearTimeout(this.joinT); clearTimeout(this.beatT);
@@ -387,20 +411,24 @@
   class Host {
     constructor(saved, me, code) {
       this.seen = {}; this.since = Date.now(); this.seq = 0;
-      this.s = saved || { code, host: me.id, status: 'lobby', pattern: 'line', speed: 5000, round: 0, salt: '', order: [], called: [], winners: [], paused: false, kicked: [],
+      this.s = saved || { code, host: me.id, status: 'lobby', mode: 'turns', turn: '', by: '', starter: '', pattern: 'line', speed: 5000, round: 0, salt: '', order: [], called: [], winners: [], paused: false, kicked: [],
         players: [{ id: me.id, name: me.name, on: true, r: false, w: 0 }] };
       this.s.players.forEach(p => { this.seen[p.id] = Date.now(); });
       this.tick = setInterval(() => this.publish(), 5000);
       if (this.s.status === 'checking') this.finish();
-      else if (this.s.status === 'playing' && !this.s.paused) this.schedule(3000);
+      else if (this.s.status === 'playing' && !this.s.paused && this.s.mode !== 'turns') this.schedule(3000);
     }
     view() {
       const { order, kicked, ...pub } = this.s;
       return { t: 'state', ...pub, seq: ++this.seq, since: this.since, nextIn: this.nextAt ? Math.max(0, this.nextAt - Date.now()) : 0 };
     }
     publish() {
-      const now = Date.now();
+      const now = Date.now(), s = this.s;
+      // After this screen has been asleep, give everyone a fresh chance to check in before calling them away.
+      if (now - (this.pub || now) > 12000) s.players.forEach(p => { this.seen[p.id] = now; });
+      this.pub = now;
       this.s.players.forEach(p => { p.on = p.id === this.s.host || now - (this.seen[p.id] || 0) < 26000; });
+      if (s.mode === 'turns' && s.status === 'playing' && s.called.length < 25 && !s.players.some(p => p.id === s.turn && p.on)) this.next();
       disk.set('bingo.host', { ...this.s, at: now });
       const v = this.view(); if (room) room.send(v); apply(v);
     }
@@ -420,6 +448,7 @@
     }
     bye(id) {
       const s = this.s, p = s.players.find(x => x.id === id); if (!p || id === s.host) return;
+      if (s.turn === id) this.next();
       s.players = s.players.filter(x => x !== p); this.publish();
     }
     kick(id) { this.s.kicked.push(id); room.send({ t: 'no', to: id, why: 'removed' }); this.bye(id); }
@@ -427,12 +456,26 @@
     schedule(ms) { clearTimeout(this.timer); this.nextAt = Date.now() + ms; this.timer = setTimeout(() => this.draw(), ms); }
     stop() { clearTimeout(this.timer); this.nextAt = 0; }
     start() {
+      if (this.s.mode === 'turns' && this.s.players.length < 2) return this.lobby();
       const s = this.s, order = Array.from({ length: 75 }, (_, i) => i + 1);
       for (let i = 74; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
       clearTimeout(this.fin);
-      Object.assign(s, { status: 'playing', round: s.round + 1, salt: newId(), order, called: [], winners: [], paused: false });
+      Object.assign(s, { status: 'playing', round: s.round + 1, salt: newId(), order, called: [], winners: [], paused: false, turn: '', by: '' });
       s.players.forEach(p => { p.r = true; });
-      this.schedule(4000); this.publish();
+      if (s.mode === 'turns') { // a different player goes first each round
+        this.stop(); const i = s.players.findIndex(p => p.id === s.starter);
+        s.turn = s.starter = s.players[i < 0 ? rnd(s.players.length) : (i + 1) % s.players.length].id;
+      } else this.schedule(4000);
+      this.publish();
+    }
+    next() {
+      const s = this.s, ps = s.players.filter(p => p.r), i = ps.findIndex(p => p.id === s.turn); s.turn = '';
+      if (s.called.length < 25) for (let k = 1; k <= ps.length; k++) { const p = ps[(i + k) % ps.length]; if (p.on) { s.turn = p.id; return; } }
+    }
+    skip() { if (this.s.status === 'playing') { this.next(); this.publish(); } }
+    pick(id, salt, n) {
+      const s = this.s; if (s.mode !== 'turns' || s.status !== 'playing' || s.turn !== id || s.salt !== salt || !Number.isInteger(n) || n < 1 || n > 25 || s.called.includes(n)) return;
+      s.called.push(n); s.by = id; this.next(); this.publish();
     }
     draw() {
       const s = this.s; if (s.status !== 'playing' || s.paused) return;
@@ -445,8 +488,7 @@
       const s = this.s, p = s.players.find(x => x.id === id);
       if (!p || !p.r || salt !== s.salt || (s.status !== 'playing' && s.status !== 'checking')) return;
       if (s.winners.some(w => w.id === id)) return;
-      const line = winning(hits(cardFor(s.salt, id), new Set(s.called)), s.pattern);
-      if (!line) { const no = { t: 'no', to: id, why: 'claim' }; if (id === s.host) onMsg(no); else room.send(no); return; }
+      if (!judge(hits(cardFor(s.salt, id, s.mode), new Set(s.called)), s).won) { const no = { t: 'no', to: id, why: 'claim' }; if (id === s.host) onMsg(no); else room.send(no); return; }
       s.winners.push({ id, name: p.name });
       // Leave a moment for anyone who pressed at the same time: they share the win.
       if (s.status === 'playing') { s.status = 'checking'; this.stop(); this.fin = setTimeout(() => this.finish(), 1800); }
@@ -458,7 +500,7 @@
   }
 
   // ---------- Session ----------
-  let me = null, room = null, host = null, st = null, lastState = 0, marks = new Set(), card = [], shown = '', pings = null, slow = null, claimT = null, toastT = null;
+  let me = null, room = null, host = null, st = null, lastState = 0, marks = new Set(), card = [], shown = '', pings = null, slow = null, claimT = null, toastT = null, pickT = null, sel = 0;
   const isHost = () => !!host;
   const screen = id => { ['home', 'connecting', 'lobby', 'play'].forEach(x => { $(x).hidden = x !== id; }); if (shown !== id) { shown = id; window.scrollTo(0, 0); } };
 
@@ -498,7 +540,7 @@
 
   function teardown() {
     if (host) host.end(); if (room) room.close();
-    clearInterval(pings); clearTimeout(slow); clearInterval(claimT); host = room = st = null; marks = new Set(); card = [];
+    clearInterval(pings); clearTimeout(slow); clearInterval(claimT); clearInterval(pickT); pickT = null; sel = 0; host = room = st = null; marks = new Set(); card = [];
     if ($('result').open) $('result').close();
     if (wake) { wake.release().catch(() => {}); wake = null; }
   }
@@ -524,6 +566,7 @@
       else if (m.t === 'who') host.publish();
       else if (m.t === 'bye') host.bye(String(m.id));
       else if (m.t === 'claim') host.claim(String(m.id), m.salt);
+      else if (m.t === 'pick') host.pick(String(m.id), m.salt, m.n);
       else if (m.t === 'state' && m.host === me.id && m.since > host.since) { const c = me.code; goHome(`Game ${c} is now open in another tab.`); }
       else if (m.t === 'no' && m.to === me.id) refuse(m.why);
       return;
@@ -542,7 +585,7 @@
     const str = (v, n) => String(v ?? '').slice(0, n);
     return {
       host: str(m.host, 20), since: +m.since || 0, seq: +m.seq || 0, round: +m.round || 0, salt: str(m.salt, 20), nextIn: +m.nextIn || 0, paused: !!m.paused,
-      status: ['lobby', 'playing', 'checking', 'over'].includes(m.status) ? m.status : 'lobby', pattern: m.pattern === 'full' ? 'full' : 'line', speed: +m.speed || 5000,
+      status: ['lobby', 'playing', 'checking', 'over'].includes(m.status) ? m.status : 'lobby', pattern: m.pattern === 'full' ? 'full' : 'line', mode: m.mode === 'turns' ? 'turns' : 'auto', turn: str(m.turn, 20), by: str(m.by, 20), speed: +m.speed || 5000,
       called: m.called.filter(n => Number.isInteger(n) && n > 0 && n < 76).slice(0, 75),
       winners: m.winners.slice(0, MAX_PLAYERS).map(w => ({ id: str(w.id, 20), name: str(w.name, 14) })),
       players: m.players.slice(0, MAX_PLAYERS).map(p => ({ id: str(p.id, 20), name: str(p.name, 14), on: !!p.on, r: !!p.r, w: +p.w || 0 }))
@@ -558,12 +601,16 @@
     clearTimeout(slow); disk.set('bingo.last', { ...me, at: Date.now() });
     const freshRound = !old || old.salt !== s.salt;
     if (freshRound) {
-      card = s.salt ? cardFor(s.salt, me.id) : [];
+      card = s.salt ? cardFor(s.salt, me.id, s.mode) : [];
       const kept = [tab, disk].map(b => b.get('bingo.marks')).find(k => k && k.salt === s.salt && k.id === me.id); marks = new Set(kept ? kept.m : []);
     }
     const newCall = !freshRound && s.called.length > old.called.length;
     if ($('auto').checked) autoMark();
-    if (newCall && s.status === 'playing') { const n = s.called.at(-1); $('live').textContent = letterOf(n) + ' ' + n; speak(letterOf(n) + ', ' + n); }
+    else if (s.mode === 'turns' && s.by === me.id && s.called.length) { marks.add(s.called.at(-1)); saveMarks(); } // your own pick is marked for you
+    const myTurn = s.mode === 'turns' && s.status === 'playing' && s.turn === me.id;
+    if (!myTurn || s.called.includes(sel)) { sel = 0; clearInterval(pickT); pickT = null; }
+    if (newCall && s.status === 'playing') { const n = s.called.at(-1); $('live').textContent = say(n, s) + (myTurn ? '. Your turn' : ''); speak(say(n, s)); }
+    if (myTurn && old && old.turn !== me.id) try { navigator.vibrate && navigator.vibrate(60); } catch {}
     if (old && s.status !== 'playing') clearInterval(claimT);
     if (s.status === 'over' && (!old || old.status !== 'over')) {
       const won = s.winners.some(w => w.id === me.id);
@@ -574,7 +621,10 @@
 
   // ---------- Drawing the screens ----------
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const ball = (n, cls = '') => { const b = el('span', 'ball ' + letterOf(n) + ' ' + cls); b.append(el('small', '', letterOf(n)), String(n)); return b; };
+  const ball = (n, cls = '') => {
+    const t = st.mode === 'turns', b = el('span', 'ball ' + (t ? LET[(n - 1) % 5] : letterOf(n)) + ' ' + cls);
+    if (!t) b.append(el('small', '', letterOf(n))); b.append(String(n)); return b;
+  };
 
   function banner() {
     if (!me || !room) return;
@@ -602,18 +652,22 @@
     $('settings').hidden = $('start').hidden = !host;
     if (host) {
       document.querySelectorAll('#settings input').forEach(i => { i.checked = String(st[i.name]) === i.value; });
-      $('start').textContent = st.players.length > 1 ? 'Start the round' : 'Start on my own';
-      $('lobbyNote').textContent = 'Keep this screen open while you play. Your phone calls the numbers for everyone.';
-    } else $('lobbyNote').textContent = `Waiting for the host to start. To win: ${st.pattern === 'full' ? 'a full card' : 'one line'}.`;
+      const turns = st.mode === 'turns', alone = st.players.length < 2;
+      document.querySelectorAll('[data-auto]').forEach(f => { f.hidden = turns; }); $('turnsNote').hidden = !turns;
+      $('start').disabled = turns && alone; $('start').textContent = !alone ? 'Start the round' : turns ? 'Waiting for another player…' : 'Start on my own';
+      $('lobbyNote').textContent = 'Keep this screen open while you play. Your phone runs the game for everyone.';
+    } else $('lobbyNote').textContent = 'Waiting for the host to start. ' + (st.mode === 'turns' ? 'You\'ll take turns choosing numbers, and the first to 5 lines wins.' : `Numbers are called automatically. To win: ${st.pattern === 'full' ? 'a full card' : 'one line'}.`);
   }
   let cardSalt = '', barKey = '';
   function renderPlay(fresh, newCall) {
     const my = st.players.find(p => p.id === me.id), playing = !!(my && my.r), last = st.called.at(-1);
-    $('playCode').textContent = me.code; $('goal').textContent = st.pattern === 'full' ? 'Full card wins' : 'One line wins';
+    $('playCode').textContent = me.code; const turns = st.mode === 'turns', who = st.players.find(p => p.id === st.turn), mine = turns && st.turn === me.id;
+    $('goal').textContent = turns ? 'First to 5 lines' : st.pattern === 'full' ? 'Full card wins' : 'One line wins';
     const now = $('now');
-    if (last === undefined) { now.className = 'ball N now'; now.replaceChildren('…'); }
+    if (last === undefined) { now.className = 'ball N now'; now.replaceChildren(turns ? '?' : '…'); delete now.dataset.n; }
     else if (now.dataset.n !== st.salt + last) { now.replaceWith(Object.assign(ball(last, 'now' + (newCall ? ' pop' : '')), { id: 'now' })); $('now').dataset.n = st.salt + last; }
-    $('callNote').textContent = last === undefined ? 'Get ready…' : st.status === 'checking' ? `${st.winners[0]?.name} called BINGO!` : st.paused ? 'Paused by the host'
+    $('callNote').className = turns ? 'turn' + (mine && st.status === 'playing' ? ' me' : '') : 'muted';
+    $('callNote').textContent = st.status === 'checking' ? `${st.winners[0]?.name} called BINGO!` : turns ? (mine ? 'Your turn!' : who ? `${who.name}'s turn` : 'Every number is out') : last === undefined ? 'Get ready…' : st.paused ? 'Paused by the host'
       : st.called.length === 75 ? 'Every number has been called' : `Number ${st.called.length} of 75`;
     $('prev').replaceChildren(...st.called.slice(-5, -1).reverse().map(n => ball(n)));
     const key = [st.salt, st.called.length, st.paused, st.status, st.nextIn > 0].join();
@@ -621,15 +675,19 @@
       barKey = key; const i = $('timer'); i.getAnimations().forEach(a => a.cancel());
       if (st.status === 'playing' && st.nextIn > 0) i.animate([{ transform: `scaleX(${Math.min(1, st.nextIn / Math.max(st.speed, st.nextIn))})` }, { transform: 'scaleX(0)' }], { duration: st.nextIn, fill: 'forwards' });
     }
+    $('timerBox').style.visibility = turns ? 'hidden' : ''; $('pick').hidden = !turns; $('acts').classList.toggle('one', !turns);
     $('mine').hidden = !playing; $('sitout').hidden = playing; if (!playing) $('calledBox').open = true;
     if (playing && (cardSalt !== st.salt || fresh)) buildCard();
     if (playing) paintCard();
     const called = new Set(st.called);
     $('race').replaceChildren(...st.players.filter(p => p.r && p.id !== me.id).map(p => {
-      const li = el('li'); li.append(el('b', '', p.name), ' ' + (p.on ? toGo(hits(cardFor(st.salt, p.id), called), st.pattern) + ' to go' : 'away')); return li;
+      const h = hits(cardFor(st.salt, p.id, st.mode), called), li = el('li');
+      li.append(el('b', '', p.name), ' ' + (!p.on ? 'away' : turns ? Math.min(5, judge(h, st).lines) + ' of 5 lines' : toGo(h, st.pattern) + ' to go')); return li;
     }));
     $('hostctl').hidden = !host || st.status !== 'playing'; $('pause').textContent = st.paused ? 'Resume' : 'Pause';
+    $('pause').hidden = turns; $('skip').hidden = !turns; $('skip').disabled = !who; $('skip').textContent = mine ? 'Skip my turn' : 'Skip this turn';
     const bd = $('board');
+    if (bd.dataset.mode !== st.mode) { bd.dataset.mode = st.mode; bd.replaceChildren(); bd.classList.toggle('b25', turns); if (turns) for (let n = 1; n <= 25; n++) bd.append(el('span', '', n)); }
     if (!bd.children.length) for (let r = 0; r < 5; r++) { bd.append(el('b', '', LET[r])); for (let c = 1; c <= 15; c++) bd.append(el('span', '', r * 15 + c)); }
     bd.querySelectorAll('span').forEach(s => s.classList.toggle('hit', called.has(+s.textContent)));
   }
@@ -647,29 +705,41 @@
   }
   function myHits() { return hits(card, marks); }
   function paintCard() {
-    const h = myHits(), line = winning(h, st.pattern);
+    const h = myHits(), j = judge(h, st), turns = st.mode === 'turns', mine = turns && st.turn === me.id && st.status === 'playing';
     [...$('card').querySelectorAll('button')].forEach((b, i) => {
       b.classList.toggle('on', h[i]); b.setAttribute('aria-pressed', h[i]);
-      b.setAttribute('aria-label', card[i] ? letterOf(card[i]) + ' ' + card[i] : 'Free square');
-      b.parentNode.classList.toggle('win', !!line && line.includes(i) && st.pattern === 'line');
+      b.setAttribute('aria-label', (card[i] ? say(card[i], st) : 'Free square') + (sel && card[i] === sel ? ', chosen' : ''));
+      b.classList.toggle('sel', !!sel && card[i] === sel);
+      b.parentNode.classList.toggle('win', j.cells.includes(i) && (turns || st.pattern === 'line'));
     });
-    $('claim').classList.toggle('ready', !!line && st.status === 'playing'); $('claim').disabled = st.status !== 'playing';
+    document.querySelectorAll('.card th').forEach((t, i) => t.classList.toggle('got', i < j.lines));
+    const who = st.players.find(p => p.id === st.turn), pk = $('pick');
+    pk.disabled = !mine || !sel || !!pickT; pk.classList.toggle('ready', mine && !!sel);
+    pk.textContent = pickT ? 'Calling…' : mine ? (sel ? `Call ${sel}` : 'Choose a number') : who ? `${who.name}'s turn` : 'No numbers left';
+    $('claim').classList.toggle('ready', j.won && st.status === 'playing'); $('claim').disabled = st.status !== 'playing';
   }
   function saveMarks() { const v = { salt: st.salt, id: me.id, m: [...marks] }; tab.set('bingo.marks', v); disk.set('bingo.marks', v); }
   function autoMark() { const c = new Set(st.called); card.forEach(n => { if (n && c.has(n)) marks.add(n); }); saveMarks(); }
   function tap(i, b) {
     const n = card[i]; if (!n || !st || st.status !== 'playing') return;
     if (st.called.includes(n)) marks.add(n);
-    else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); toast(`${letterOf(n)} ${n} hasn't been called yet`); return; }
+    else if (st.mode === 'turns' && st.turn === me.id) { if (pickT) return; if (sel === n) return pick(); sel = n; return paintCard(); } // tap again, or press Call, to confirm
+    else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); toast(st.mode === 'turns' ? `${n} hasn't been called, and it's not your turn` : `${say(n, st)} hasn't been called yet`); return; }
     saveMarks(); paintCard();
   }
   function toast(t) { $('toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').textContent = ''; }, 2600); }
 
+  function pick() {
+    if (!st || !sel || pickT || st.turn !== me.id || st.status !== 'playing') return;
+    if (host) return host.pick(me.id, st.salt, sel);
+    const m = { t: 'pick', id: me.id, salt: st.salt, n: sel }; room.send(m); pickT = setInterval(() => room && room.send(m), 1500); paintCard();
+  }
   function claim() {
     if (!st || st.status !== 'playing') return;
-    if (!winning(myHits(), st.pattern)) {
-      const missed = winning(hits(card, new Set(st.called)), st.pattern);
-      return toast(missed ? 'So close! You\'ve missed marking a number.' : st.pattern === 'full' ? 'You need every square marked' : 'You need a full line first');
+    const mineNow = judge(myHits(), st);
+    if (!mineNow.won) {
+      const missed = judge(hits(card, new Set(st.called)), st).won;
+      return toast(missed ? 'So close! You\'ve missed marking a number.' : st.mode === 'turns' ? `You have ${mineNow.lines} of 5 lines` : st.pattern === 'full' ? 'You need every square marked' : 'You need a full line first');
     }
     if (host) return host.claim(me.id, st.salt);
     toast('Checking your card…'); clearInterval(claimT);
@@ -683,7 +753,7 @@
     $('resSub').textContent = `BINGO after ${st.called.length} numbers`;
     const w = st.winners.find(x => x.id === me.id) || st.winners[0], t = $('resCard'); t.replaceChildren(); t.hidden = !w;
     if (w) {
-      const c = cardFor(st.salt, w.id), h = hits(c, new Set(st.called)), line = winning(h, st.pattern) || [], tb = el('tbody');
+      const c = cardFor(st.salt, w.id, st.mode), h = hits(c, new Set(st.called)), line = judge(h, st).cells, tb = el('tbody');
       for (let r = 0; r < 5; r++) { const tr = el('tr'); for (let k = 0; k < 5; k++) { const i = r * 5 + k; tr.append(el('td', line.includes(i) ? 'win' : h[i] ? 'hit' : '', c[i] || '★')); } tb.append(tr); }
       t.append(tb);
     }
@@ -725,7 +795,7 @@
   $('toLobby').onclick = () => host && host.lobby();
   $('pause').onclick = () => host && host.pause(!host.s.paused);
   $('end').onclick = () => { if (host && confirm('End this round without a winner?')) host.lobby(); };
-  $('claim').onclick = claim;
+  $('claim').onclick = claim; $('pick').onclick = pick; $('skip').onclick = () => host && host.skip();
   $('result').addEventListener('cancel', e => e.preventDefault());
   document.querySelectorAll('#settings input').forEach(i => { i.onchange = () => host && host.set(i.name, i.name === 'speed' ? +i.value : i.value); });
   // Someone arriving from an invite link wants to join, so put that first.

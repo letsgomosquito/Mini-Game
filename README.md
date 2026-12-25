@@ -32,13 +32,15 @@ Free browser games with shared online leaderboards and live multiplayer. No buil
 
 ## Bingo
 
-- Classic 75-number bingo for up to 30 players, each on their own phone. One player starts a game and shares the 4-letter code or invite link.
-- The host chooses what wins (one line or a full card) and how often a number is called (3, 5 or 8 seconds), and can pause or end a round.
+- Each player joins on their own phone with a 4-letter code or invite link. Up to 30 can join; turns work best with 2 to 8.
+- Players take turns choosing a number. Every card has 1 to 25 in a different order, each full line earns a letter of BINGO, and the first to five lines wins. A different player goes first each round.
+- The host can skip a turn, and players who drop out are skipped automatically.
+- Or the host can switch to automatic calling: classic 75-number cards, one line or a full card to win, and a number every 3, 5 or 8 seconds.
 - Players mark their own cards, or turn on "Mark for me". Numbers can be read aloud.
 - Every BINGO claim is checked against the called numbers. Players who claim at the same moment share the win.
 - Reloading or losing signal doesn't lose your card. If the host's phone goes away, the game waits and carries on when it's back.
 
-How it works: phones talk through Supabase Realtime broadcast channels, so Bingo needs no database tables or SQL, only the settings in `config.js`. The host's browser draws the numbers and checks claims; nothing about a game is stored on a server. Anyone who has a game's code can join it.
+How it works: phones talk through Supabase Realtime broadcast channels, so Bingo needs no database tables or SQL, only the settings in `config.js`. The host's browser keeps the turns, draws automatic numbers and checks claims; nothing about a game is stored on a server. Anyone who has a game's code can join it.
 
 Personal history, best scores and the game in progress are kept in the browser's `localStorage`, so they stay on that device and browser only. Leaderboards are shared by everyone.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Game Corner</title>
-<meta name="description" content="Free browser games: Sudoku and Canyon Dash. Play on phone or desktop and compete on the leaderboards.">
+<meta name="description" content="Free browser games: Sudoku, Canyon Dash and multiplayer Bingo. Play on phone or desktop, on your own or with friends.">
 <style>
   :root {
     --bg: #f5f1ea; --bg2: #ece5d9; --card: #ffffff; --ink: #1f1a17; --muted: #6f655c; --line: #e2d9cc;
@@ -63,7 +63,7 @@
   <header>
     <div class="logo"><i></i> Game Corner <i></i></div>
     <h1>Pick a game</h1>
-    <p>Free games that run in your browser on phone or desktop. Finish a game, add your name, and see how you rank against other players.</p>
+    <p>Free games that run in your browser on phone or desktop. Climb the leaderboards on your own, or share a code and play together.</p>
   </header>
 
   <main class="grid">
@@ -145,9 +145,35 @@
         </svg>
       </div>
       <div class="info">
-        <div class="row"><h2>Canyon Dash</h2><span class="tag">Endless runner</span></div>
+        <div class="row"><h2>Canyon Dash</h2><span class="tag">Runner</span></div>
         <p>Sprint along a canyon ledge at sunset. Swipe to dodge, jump and slide, collect gems and go as far as you can.</p>
         <div class="foot"><span class="mine" id="canyonMine">New player</span><span class="play">Play ›</span></div>
+      </div>
+    </a>
+
+    <a class="game" href="bingo/" aria-label="Play Bingo with friends">
+      <div class="thumb">
+        <svg viewBox="0 0 320 200" role="img" aria-label="A bingo card with marked numbers and three numbered balls">
+          <rect width="320" height="200" fill="#0d4a4c"/>
+          <circle cx="292" cy="24" r="88" fill="#17605f"/>
+          <g transform="translate(40 20) rotate(-5 72 80)">
+            <rect width="144" height="160" rx="10" fill="#fffdf3"/>
+            <path d="M30 26v130M58 26v130M86 26v130M114 26v130M4 51h136M4 77h136M4 103h136M4 129h136" stroke="#d8d2ba" stroke-width="1.5"/>
+            <circle cx="16" cy="38" r="11" fill="#e0218a" opacity=".5"/><circle cx="100" cy="38" r="11" fill="#e0218a" opacity=".5"/><circle cx="44" cy="64" r="11" fill="#e0218a" opacity=".5"/><circle cx="72" cy="90" r="11" fill="#e0218a" opacity=".5"/><circle cx="44" cy="116" r="11" fill="#e0218a" opacity=".5"/><circle cx="100" cy="116" r="11" fill="#e0218a" opacity=".5"/>
+            <g font-family="system-ui, sans-serif" font-weight="800" font-size="16" text-anchor="middle"><text x="16" y="19" fill="#1c62bd">B</text><text x="44" y="19" fill="#c22f27">I</text><text x="72" y="19" fill="#4e5a57">N</text><text x="100" y="19" fill="#1d7f43">G</text><text x="128" y="19" fill="#a86400">O</text></g>
+            <g font-family="system-ui, sans-serif" font-weight="700" font-size="13" fill="#1c2423" text-anchor="middle"><text x="16" y="43">3</text><text x="44" y="43">18</text><text x="72" y="43">37</text><text x="100" y="43">51</text><text x="128" y="43">66</text><text x="16" y="69">9</text><text x="44" y="69">22</text><text x="72" y="69">31</text><text x="100" y="69">58</text><text x="128" y="69">72</text><text x="16" y="95">14</text><text x="44" y="95">27</text><text x="72" y="95">★</text><text x="100" y="95">46</text><text x="128" y="95">61</text><text x="16" y="121">1</text><text x="44" y="121">30</text><text x="72" y="121">44</text><text x="100" y="121">55</text><text x="128" y="121">69</text><text x="16" y="147">7</text><text x="44" y="147">16</text><text x="72" y="147">40</text><text x="100" y="147">49</text><text x="128" y="147">75</text></g>
+          </g>
+          <g font-family="system-ui, sans-serif" font-weight="800" fill="#1c2423" text-anchor="middle">
+            <g transform="translate(252 62)"><circle r="36" fill="#2fa35b"/><circle r="26" fill="#fff"/><text y="-7" font-size="13">G</text><text y="14" font-size="22">55</text></g>
+            <g transform="translate(224 142)"><circle r="25" fill="#e2453c"/><circle r="18" fill="#fff"/><text y="-5" font-size="9">I</text><text y="10" font-size="16">22</text></g>
+            <g transform="translate(284 140)"><circle r="25" fill="#2f7de1"/><circle r="18" fill="#fff"/><text y="-5" font-size="9">B</text><text y="10" font-size="16">3</text></g>
+          </g>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="row"><h2>Bingo</h2><span class="tag">Multiplayer</span></div>
+        <p>Live bingo with friends. Start a game, share the 4-letter code, and everyone plays on their own phone.</p>
+        <div class="foot"><span class="mine" id="bingoMine">2 to 30 players</span><span class="play">Play ›</span></div>
       </div>
     </a>
 
@@ -170,6 +196,8 @@
         document.getElementById('sudokuMine').innerHTML = `Solved <b>${hist.length}</b> · Best <b>${fmt(best)}</b>`;
       }
     } catch {}
+    const bWins = +(get('bingo.wins') || 0);
+    if (bWins > 0) document.getElementById('bingoMine').innerHTML = `Rounds won <b>${bWins}</b>`;
     const cBest = +(get('canyon.best') || 0);
     if (cBest > 0) document.getElementById('canyonMine').innerHTML = `Best score <b>${cBest.toLocaleString()}</b>`;
   })();

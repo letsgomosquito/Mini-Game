@@ -1,6 +1,6 @@
 # Game Corner
 
-Free browser games with shared online leaderboards. No build step and no dependencies; every page is plain HTML.
+Free browser games with shared online leaderboards and live multiplayer. No build step and no dependencies; every page is plain HTML.
 
 **Play:** https://gotmosquitolab.dpdns.org/
 
@@ -9,7 +9,8 @@ Free browser games with shared online leaderboards. No build step and no depende
 | `index.html` | Landing page listing the games |
 | `sudoku/` | Sudoku |
 | `canyon-dash/` | Canyon Dash, a 3-lane endless runner |
-| `config.js` | Supabase settings shared by both games |
+| `bingo/` | Bingo, live multiplayer with a shared game code |
+| `config.js` | Supabase settings shared by all games |
 | `supabase-setup.sql` | Database tables and security rules for the leaderboards |
 
 ## Sudoku
@@ -28,6 +29,16 @@ Free browser games with shared online leaderboards. No build step and no depende
 - Collect gems (10 points each) plus 1 point per metre. Magnet and shield power-ups appear along the way.
 - Controls: swipe or tap on touch screens; arrow keys / WASD, Space to jump, and Esc or P to pause on keyboard.
 - An online top-10 leaderboard by score, plus your personal best.
+
+## Bingo
+
+- Classic 75-number bingo for up to 30 players, each on their own phone. One player starts a game and shares the 4-letter code or invite link.
+- The host chooses what wins (one line or a full card) and how often a number is called (3, 5 or 8 seconds), and can pause or end a round.
+- Players mark their own cards, or turn on "Mark for me". Numbers can be read aloud.
+- Every BINGO claim is checked against the called numbers. Players who claim at the same moment share the win.
+- Reloading or losing signal doesn't lose your card. If the host's phone goes away, the game waits and carries on when it's back.
+
+How it works: phones talk through Supabase Realtime broadcast channels, so Bingo needs no database tables or SQL, only the settings in `config.js`. The host's browser draws the numbers and checks claims; nothing about a game is stored on a server. Anyone who has a game's code can join it.
 
 Personal history, best scores and the game in progress are kept in the browser's `localStorage`, so they stay on that device and browser only. Leaderboards are shared by everyone.
 

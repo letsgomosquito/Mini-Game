@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d4a4c">
+<title>Bingo</title>
+<meta name="description" content="Live bingo with friends. Start a game, share the 4-letter code, and everyone plays on their own phone.">
+<script src="../config.js"></script>
+<style>
+  :root {
+    --felt: #0d4a4c; --felt2: #0a3b3d; --felt3: #17605f; --on: #f3fbf6; --on2: #a9d0ca;
+    --paper: #fffdf3; --rule: #d8d2ba; --ink: #1c2423; --ink2: #5c6664;
+    --go: #ffcf3f; --go-ink: #2a2000; --bad: #ffb4a3;
+    --b: #2f7de1; --i: #e2453c; --n: #f4f1e4; --g: #2fa35b; --o: #f5a623;
+    --dab: #e0218a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--felt); color: var(--on);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap {
+    max-width: 440px; margin: 0 auto;
+    padding: max(12px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  h1, h2, p { margin: 0; }
+  h2 { font-size: 20px; line-height: 1.25; }
+  a { color: inherit; }
+  .muted { color: var(--on2); font-size: 14px; }
+  button, input { font: inherit; }
+  button {
+    min-height: 48px; padding: 10px 16px; border: 0; border-radius: 12px; cursor: pointer;
+    background: var(--felt3); color: var(--on); font-weight: 700; touch-action: manipulation;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.go { background: var(--go); color: var(--go-ink); font-size: 18px; min-height: 54px; }
+  button.plain { background: transparent; box-shadow: inset 0 0 0 1.5px var(--felt3); }
+  :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+  .full { width: 100%; }
+  .stack { display: grid; gap: 12px; }
+
+  /* Balls */
+  .ball {
+    --c: var(--n); position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+    width: var(--s, 44px); height: var(--s, 44px); border-radius: 50%; flex: none; line-height: 1; font-weight: 800; color: var(--ink);
+    background: radial-gradient(circle at 50% 50%, #fff 0 56%, transparent 57%), var(--c);
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.16); font-size: calc(var(--s, 44px) * .36); font-variant-numeric: tabular-nums;
+  }
+  .ball small { font-size: .5em; font-weight: 800; margin-bottom: .08em; }
+  .ball.B { --c: var(--b); } .ball.I { --c: var(--i); } .ball.N { --c: #8f9a97; } .ball.G { --c: var(--g); } .ball.O { --c: var(--o); }
+  .title { display: flex; justify-content: center; gap: 6px; padding: 20px 0 10px; }
+  .title .ball { --s: 58px; font-size: 27px; }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+  .top a, .top button { font-size: 14px; font-weight: 600; color: var(--on2); text-decoration: none; background: none; padding: 10px 0; min-height: 44px; }
+  .top .room { font-weight: 800; letter-spacing: .14em; }
+
+  /* Forms */
+  label.field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+  input[type=text] {
+    width: 100%; height: 52px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--paper); color: var(--ink); font-size: 18px;
+  }
+  #code { text-transform: uppercase; letter-spacing: .3em; font-weight: 800; }
+  #code::placeholder { font-weight: 500; color: #9aa19e; }
+  .joinrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+  .joinrow button { height: 52px; min-height: 0; min-width: 96px; }
+  .msg:empty { display: none; }
+  .or { display: flex; align-items: center; gap: 12px; color: var(--on2); font-size: 14px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--felt3); }
+  .msg { color: var(--bad); font-size: 14px; }
+  .how { margin: 6px 0 0; padding-left: 20px; color: var(--on2); font-size: 14px; }
+  .how li { margin: 4px 0; }
+
+  /* Connecting */
+  .wait { text-align: center; padding: 56px 0 28px; }
+  .wait .ball { --s: 72px; animation: bob 1.1s ease-in-out infinite alternate; margin-bottom: 20px; }
+  @keyframes bob { to { transform: translateY(-14px); } }
+
+  /* Lobby */
+  .ticket { background: var(--paper); color: var(--ink); border-radius: 16px; padding: 18px 16px; text-align: center; }
+  .ticket p { color: var(--ink2); font-size: 14px; }
+  .bigcode { font-size: 60px; font-weight: 800; letter-spacing: .16em; margin: 0 -.16em 0 0; line-height: 1.15; }
+  .ticket .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .ticket button { background: var(--felt); color: var(--on); }
+  .players { list-style: none; margin: 8px 0 0; padding: 0; }
+  .players li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--felt3); }
+  .players .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .players .off .nm { color: var(--on2); font-weight: 400; }
+  .players .tag { color: var(--on2); font-size: 13px; }
+  .players button { min-height: 44px; padding: 0 8px; background: none; color: var(--on2); font-size: 13px; font-weight: 600; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { padding: 0 0 6px; font-size: 14px; font-weight: 600; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--felt2); border-radius: 12px; padding: 4px; }
+  .seg label { position: relative; text-align: center; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; width: 100%; height: 100%; }
+  .seg span { display: block; padding: 11px 4px; border-radius: 9px; }
+  .seg input:checked + span { background: var(--on); color: var(--felt2); }
+  .seg input:focus-visible + span { outline: 3px solid var(--go); }
+  .inks { display: flex; gap: 10px; }
+  .inks button { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--c); }
+  .inks button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--felt), 0 0 0 6px var(--on); }
+
+  /* Play */
+  .banner { background: var(--go); color: var(--go-ink); border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 600; text-align: center; margin-bottom: 8px; }
+  .calls { display: flex; align-items: center; gap: 12px; min-height: 92px; }
+  .calls .now { --s: 88px; }
+  .calls .now.pop { animation: pop .38s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes pop { from { transform: translateX(70px) rotate(160deg) scale(.5); opacity: 0; } }
+  .calls .info { flex: 1; min-width: 0; }
+  .prev { display: flex; gap: 6px; margin-top: 6px; min-height: 38px; }
+  .prev .ball { --s: 38px; }
+  .timer { height: 4px; border-radius: 2px; background: var(--felt2); overflow: hidden; margin: 6px 0 10px; }
+  .timer i { display: block; height: 100%; width: 100%; background: var(--go); transform-origin: left; transform: scaleX(0); }
+  .card { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 8px; }
+  .card table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .card th { font-size: 22px; font-weight: 800; padding: 2px 0 4px; line-height: 1.1; }
+  .card th:nth-child(1) { color: #1c62bd; } .card th:nth-child(2) { color: #c22f27; } .card th:nth-child(3) { color: #4e5a57; }
+  .card th:nth-child(4) { color: #1d7f43; } .card th:nth-child(5) { color: #a86400; }
+  .card td { border: 1.5px solid var(--rule); padding: 0; height: clamp(46px, 14.6vw, 66px); }
+  .card td button {
+    position: relative; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border-radius: 0; background: none; color: var(--ink);
+    font-size: clamp(21px, 6.4vw, 28px); font-weight: 700; font-variant-numeric: tabular-nums; isolation: isolate;
+  }
+  .card td button::before {
+    content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 80%; aspect-ratio: 1; max-height: 92%;
+    border-radius: 47% 53% 51% 49% / 52% 48% 53% 47%; background: var(--dab); opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.5);
+  }
+  .card td button.on::before { opacity: .5; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))); transition: transform .13s ease-out, opacity .08s; }
+  .card td button.no { animation: shake .28s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .card td.win { background: #ffe58a; }
+  .card .free { font-size: 12px; letter-spacing: .04em; }
+  #claim { margin-top: 10px; font-size: 24px; font-weight: 800; letter-spacing: .06em; min-height: 58px; background: var(--felt3); color: var(--on); }
+  #claim.ready { background: var(--go); color: var(--go-ink); animation: throb .7s ease-in-out infinite alternate; }
+  @keyframes throb { to { transform: scale(1.025); } }
+  .toast { min-height: 24px; text-align: center; font-size: 14px; font-weight: 600; margin-top: 6px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .check input { width: 22px; height: 22px; accent-color: var(--go); margin: 0; flex: none; }
+  .hostctl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  details summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+  details summary::before { content: "▸"; margin-right: 8px; }
+  details[open] summary::before { content: "▾"; }
+  .board { display: grid; grid-template-columns: 20px repeat(15, 1fr); gap: 2px; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; color: var(--on2); }
+  .board b { color: var(--on); font-size: 13px; line-height: 22px; }
+  .board span { line-height: 22px; border-radius: 4px; }
+  .board span.hit { background: var(--on); color: var(--felt2); font-weight: 800; }
+  .race { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+  .race li { color: var(--on2); } .race b { color: var(--on); }
+  .sit { text-align: center; padding: 28px 16px; }
+
+  /* Result */
+  dialog { border: 0; border-radius: 18px; background: var(--paper); color: var(--ink); padding: 22px 18px; width: min(380px, calc(100vw - 32px)); text-align: center; }
+  dialog::backdrop { background: rgba(5, 32, 33, .72); }
+  dialog h2 { font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+  dialog p { color: var(--ink2); font-size: 14px; margin-top: 4px; }
+  .mini { width: 200px; margin: 14px auto; border-collapse: collapse; table-layout: fixed; }
+  .mini td { border: 1px solid var(--rule); height: 36px; font-size: 14px; font-weight: 600; color: #8b918e; font-variant-numeric: tabular-nums; }
+  .mini td.hit { color: var(--ink); } .mini td.win { background: #ffd84f; color: var(--ink); font-weight: 800; }
+  .tally { list-style: none; margin: 0 0 14px; padding: 0; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+  dialog button.plain { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--rule); }
+  dialog .stack { gap: 8px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Home -->
+  <section id="home" class="stack">
+    <div class="top"><a href="../">← All games</a></div>
+    <div>
+      <h1 class="title" aria-label="Bingo"></h1>
+      <p style="text-align:center">Everyone plays on their own phone. One person starts a game and shares the code.</p>
+    </div>
+    <button class="plain full" id="rejoin" hidden></button>
+    <label class="field">Your name
+      <input type="text" id="name" maxlength="14" autocomplete="nickname" placeholder="e.g. Alex">
+    </label>
+    <div class="msg" id="homeMsg" role="alert"></div>
+    <button class="go full" id="create">Start a new game</button>
+    <div class="or" id="or">or join one</div>
+    <form class="joinrow" id="joinForm">
+      <label class="field">Game code
+        <input type="text" id="code" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 letters">
+      </label>
+      <button id="join">Join</button>
+    </form>
+    <div>
+      <h2 style="font-size:16px">How to play</h2>
+      <ol class="how">
+        <li>Numbers are called one at a time. Tap them on your card when they come up.</li>
+        <li>Fill a line across, down or diagonally. The centre square is free.</li>
+        <li>Press BINGO! before anyone else does.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Connecting -->
+  <section id="connecting" hidden>
+    <div class="wait" role="status">
+      <span class="ball G" aria-hidden="true"><small>G</small>54</span>
+      <h2 id="waitTitle">Connecting…</h2>
+      <p class="muted" id="waitText" style="margin-top:6px"></p>
+    </div>
+    <button class="plain full" id="waitCancel">Cancel</button>
+  </section>
+
+  <!-- Lobby -->
+  <section id="lobby" class="stack" hidden>
+    <div class="top"><button data-leave>← Leave game</button></div>
+    <div class="banner" data-banner hidden></div>
+    <div class="ticket">
+      <p>Game code</p>
+      <div class="bigcode" id="lobbyCode"></div>
+      <p>Enter it at <b id="lobbyUrl"></b></p>
+      <div class="btns"><button id="share">Send invite</button><button id="copy">Copy link</button></div>
+    </div>
+    <div>
+      <h2 id="playersTitle">Players</h2>
+      <ul class="players" id="players"></ul>
+    </div>
+    <div class="stack" id="settings">
+      <fieldset><legend>To win</legend><div class="seg">
+        <label><input type="radio" name="pattern" value="line"><span>One line</span></label>
+        <label><input type="radio" name="pattern" value="full"><span>Full card</span></label>
+      </div></fieldset>
+      <fieldset><legend>Call a number every</legend><div class="seg">
+        <label><input type="radio" name="speed" value="3000"><span>3 sec</span></label>
+        <label><input type="radio" name="speed" value="5000"><span>5 sec</span></label>
+        <label><input type="radio" name="speed" value="8000"><span>8 sec</span></label>
+      </div></fieldset>
+    </div>
+    <div>
+      <p style="font-size:14px;font-weight:600;margin-bottom:8px">Your dabber</p>
+      <div class="inks" id="inks"></div>
+    </div>
+    <button class="go full" id="start"></button>
+    <p class="muted" id="lobbyNote" style="text-align:center"></p>
+  </section>
+
+  <!-- Play -->
+  <section id="play" hidden>
+    <div class="top"><button data-leave>← Leave</button><span class="muted" id="goal"></span><span class="room" id="playCode"></span></div>
+    <div class="banner" data-banner hidden></div>
+    <div class="calls">
+      <span id="now"></span>
+      <div class="info"><div class="muted" id="callNote"></div><div class="prev" id="prev"></div></div>
+    </div>
+    <div class="timer"><i id="timer"></i></div>
+    <div id="mine">
+      <div class="card"><table aria-label="Your bingo card">
+        <thead><tr><th>B</th><th>I</th><th>N</th><th>G</th><th>O</th></tr></thead><tbody id="card"></tbody>
+      </table></div>
+      <button class="full" id="claim">BINGO!</button>
+    </div>
+    <div id="sitout" class="sit" hidden><h2>This round has already started</h2><p class="muted">You'll get a card when the next one begins.</p></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="stack" style="margin-top:4px">
+      <ul class="race" id="race" aria-label="How close other players are"></ul>
+      <div class="opts">
+        <label class="check"><input type="checkbox" id="auto">Mark for me</label>
+        <label class="check"><input type="checkbox" id="voice">Read aloud</label>
+      </div>
+      <div class="hostctl" id="hostctl"><button id="pause">Pause</button><button id="end">End round</button></div>
+      <details id="calledBox"><summary>All called numbers</summary><div class="board" id="board"></div></details>
+    </div>
+  </section>
+
+  <div id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+</div>
+
+<dialog id="result" aria-labelledby="resTitle">
+  <h2 id="resTitle"></h2>
+  <p id="resSub"></p>
+  <table class="mini" id="resCard" aria-label="Winning card"></table>
+  <ul class="tally" id="tally" aria-label="Rounds won"></ul>
+  <div class="stack" id="resHost">
+    <button class="go full" id="again">Play another round</button>
+    <button class="plain full" id="toLobby">Back to lobby</button>
+  </div>
+  <p id="resWait">Waiting for the host to start the next round…</p>
+  <button class="plain full" id="resLeave" style="margin-top:8px">Leave game</button>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const LET = 'BINGO', MAX_PLAYERS = 30;
+  const CFG = window.SUDOKU_CONFIG || {};
+  const NAME_KEY = 'sudoku.name'; // shared player name across all games
+  const box = s => ({
+    get(k) { try { return JSON.parse(s().getItem(k)); } catch { return null; } },
+    set(k, v) { try { v === null ? s().removeItem(k) : s().setItem(k, JSON.stringify(v)); } catch {} }
+  });
+  const disk = box(() => localStorage), tab = box(() => sessionStorage);
+  const rawName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } };
+
+  // ---------- Randomness, cards and wins ----------
+  const rnd = n => { const a = new Uint32Array(1), lim = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+  const token = (len, abc) => Array.from({ length: len }, () => abc[rnd(abc.length)]).join('');
+  // No vowels or look-alike letters, so codes are easy to read out and never spell words.
+  const CODE_ABC = 'BCDFGHJKMNPQRTVWXY';
+  const newId = () => token(10, 'abcdefghijkmnpqrstuvwxyz23456789');
+  const letterOf = n => LET[Math.floor((n - 1) / 15)];
+
+  // A card depends only on the round and the player, so it survives reloads and the host can check it.
+  function cardFor(salt, id) {
+    let h = 2166136261;
+    for (const ch of salt + ':' + id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    const rand = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const card = Array(25);
+    for (let c = 0; c < 5; c++) {
+      const pool = Array.from({ length: 15 }, (_, i) => c * 15 + i + 1);
+      for (let r = 0; r < 5; r++) card[r * 5 + c] = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+    }
+    card[12] = 0; // free square
+    return card;
+  }
+  const LINES = [];
+  for (let i = 0; i < 5; i++) { LINES.push([0, 1, 2, 3, 4].map(c => i * 5 + c)); LINES.push([0, 1, 2, 3, 4].map(r => r * 5 + i)); }
+  LINES.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+  const ALL = [Array.from({ length: 25 }, (_, i) => i)];
+  const goals = p => p === 'full' ? ALL : LINES;
+  const hits = (card, nums) => card.map(n => n === 0 || nums.has(n));
+  const winning = (hit, p) => goals(p).find(l => l.every(i => hit[i])) || null;
+  const toGo = (hit, p) => Math.min(...goals(p).map(l => l.filter(i => !hit[i]).length));
+
+  // ---------- Live connection (Supabase Realtime broadcast) ----------
+  class Room {
+    constructor(code, { ready, msg, down }) { this.topic = 'realtime:mg-bingo:' + code; this.cb = { ready, msg, down }; this.ref = 0; this.fails = 0; this.dead = false; this.up = false; this.open(); }
+    open() {
+      if (this.dead) return;
+      clearTimeout(this.retry); clearTimeout(this.joinT); clearTimeout(this.beatT);
+      const url = CFG.SUPABASE_URL.replace(/^http/, 'ws').replace(/\/+$/, '') + '/realtime/v1/websocket?vsn=1.0.0&apikey=' + encodeURIComponent(CFG.SUPABASE_ANON_KEY);
+      let ws; try { ws = new WebSocket(url); } catch { return this.lost(null); }
+      this.ws = ws; this.waiting = this.joinRef = null;
+      this.joinT = setTimeout(() => this.lost(ws), 25000);
+      ws.onopen = () => { if (ws === this.ws) this.joinRef = this.raw(this.topic, 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false } }); };
+      ws.onclose = ws.onerror = () => this.lost(ws);
+      ws.onmessage = e => {
+        if (ws !== this.ws) return;
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.topic === 'phoenix' && m.ref === this.waiting) { this.waiting = null; return; }
+        if (m.topic !== this.topic) return;
+        if (m.event === 'broadcast') { const p = m.payload && m.payload.payload; if (p && typeof p === 'object') this.cb.msg(p); }
+        else if (m.event === 'phx_reply' && m.ref === this.joinRef) {
+          if (m.payload.status !== 'ok') return this.lost(ws); // e.g. the server is still waking up
+          clearTimeout(this.joinT); this.up = true; this.fails = 0; this.beat(); this.cb.ready();
+        } else if (m.event === 'phx_error' || m.event === 'phx_close') this.lost(ws);
+      };
+    }
+    raw(topic, event, payload) { const ref = String(++this.ref); try { this.ws.send(JSON.stringify({ topic, event, payload, ref, join_ref: this.joinRef || ref })); } catch {} return ref; }
+    send(payload) { if (this.up && this.ws.readyState === 1) this.raw(this.topic, 'broadcast', { type: 'broadcast', event: 'm', payload }); }
+    beat(wait = 20000, grace = 9000) {
+      clearTimeout(this.beatT); const ws = this.ws;
+      this.beatT = setTimeout(() => {
+        this.waiting = this.raw('phoenix', 'heartbeat', {});
+        this.beatT = setTimeout(() => this.waiting ? this.lost(ws) : this.beat(), grace);
+      }, wait);
+    }
+    // Phones cut connections while the screen is off, so check straight away when it's back.
+    nudge() { if (this.dead) return; if (this.up) this.beat(0, 2500); else { this.fails = 0; this.lost(this.ws, 0); } }
+    lost(ws, delay) {
+      if (this.dead || (ws && ws !== this.ws)) return;
+      const was = this.up; this.up = false; const old = this.ws; this.ws = null;
+      clearTimeout(this.joinT); clearTimeout(this.beatT); clearTimeout(this.retry);
+      if (old) { old.onopen = old.onclose = old.onerror = old.onmessage = null; try { old.close(); } catch {} }
+      this.retry = setTimeout(() => this.open(), delay ?? Math.min(5000, 700 * 2 ** this.fails++));
+      if (was) this.cb.down();
+    }
+    close() {
+      this.dead = true; this.up = false; [this.retry, this.joinT, this.beatT].forEach(clearTimeout);
+      const ws = this.ws; if (ws) { ws.onclose = ws.onerror = ws.onmessage = ws.onopen = null; setTimeout(() => { try { ws.close(); } catch {} }, 300); }
+    }
+  }
+
+  // ---------- Host: draws numbers and checks claims ----------
+  class Host {
+    constructor(saved, me, code) {
+      this.seen = {}; this.since = Date.now(); this.seq = 0;
+      this.s = saved || { code, host: me.id, status: 'lobby', pattern: 'line', speed: 5000, round: 0, salt: '', order: [], called: [], winners: [], paused: false, kicked: [],
+        players: [{ id: me.id, name: me.name, on: true, r: false, w: 0 }] };
+      this.s.players.forEach(p => { this.seen[p.id] = Date.now(); });
+      this.tick = setInterval(() => this.publish(), 5000);
+      if (this.s.status === 'checking') this.finish();
+      else if (this.s.status === 'playing' && !this.s.paused) this.schedule(3000);
+    }
+    view() {
+      const { order, kicked, ...pub } = this.s;
+      return { t: 'state', ...pub, seq: ++this.seq, since: this.since, nextIn: this.nextAt ? Math.max(0, this.nextAt - Date.now()) : 0 };
+    }
+    publish() {
+      const now = Date.now();
+      this.s.players.forEach(p => { p.on = p.id === this.s.host || now - (this.seen[p.id] || 0) < 26000; });
+      disk.set('bingo.host', { ...this.s, at: now });
+      const v = this.view(); if (room) room.send(v); apply(v);
+    }
+    hello(m) {
+      const id = String(m.id || ''), s = this.s; if (!id || id === s.host) return;
+      if (s.kicked.includes(id)) return room.send({ t: 'no', to: id, why: 'removed' });
+      let p = s.players.find(x => x.id === id), changed = !!m.need;
+      if (!p) {
+        if (s.players.length >= MAX_PLAYERS) return room.send({ t: 'no', to: id, why: 'full' });
+        const base = String(m.name || '').trim().slice(0, 14) || 'Player'; let name = base;
+        for (let k = 2; s.players.some(x => x.name.toLowerCase() === name.toLowerCase()); k++) name = base.slice(0, 11) + ' ' + k;
+        p = { id, name, on: true, r: false, w: 0 }; s.players.push(p); changed = true;
+      }
+      this.seen[id] = Date.now();
+      if (!p.on) changed = true;
+      if (changed) this.publish();
+    }
+    bye(id) {
+      const s = this.s, p = s.players.find(x => x.id === id); if (!p || id === s.host) return;
+      s.players = s.players.filter(x => x !== p); this.publish();
+    }
+    kick(id) { this.s.kicked.push(id); room.send({ t: 'no', to: id, why: 'removed' }); this.bye(id); }
+    set(k, v) { this.s[k] = v; this.publish(); }
+    schedule(ms) { clearTimeout(this.timer); this.nextAt = Date.now() + ms; this.timer = setTimeout(() => this.draw(), ms); }
+    stop() { clearTimeout(this.timer); this.nextAt = 0; }
+    start() {
+      const s = this.s, order = Array.from({ length: 75 }, (_, i) => i + 1);
+      for (let i = 74; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+      clearTimeout(this.fin);
+      Object.assign(s, { status: 'playing', round: s.round + 1, salt: newId(), order, called: [], winners: [], paused: false });
+      s.players.forEach(p => { p.r = true; });
+      this.schedule(4000); this.publish();
+    }
+    draw() {
+      const s = this.s; if (s.status !== 'playing' || s.paused) return;
+      if (s.called.length < 75) s.called.push(s.order[s.called.length]);
+      if (s.called.length < 75) this.schedule(s.speed); else this.stop();
+      this.publish();
+    }
+    pause(on) { this.s.paused = on; if (on) this.stop(); else if (this.s.called.length < 75) this.schedule(1500); this.publish(); }
+    claim(id, salt) {
+      const s = this.s, p = s.players.find(x => x.id === id);
+      if (!p || !p.r || salt !== s.salt || (s.status !== 'playing' && s.status !== 'checking')) return;
+      if (s.winners.some(w => w.id === id)) return;
+      const line = winning(hits(cardFor(s.salt, id), new Set(s.called)), s.pattern);
+      if (!line) { const no = { t: 'no', to: id, why: 'claim' }; if (id === s.host) onMsg(no); else room.send(no); return; }
+      s.winners.push({ id, name: p.name });
+      // Leave a moment for anyone who pressed at the same time: they share the win.
+      if (s.status === 'playing') { s.status = 'checking'; this.stop(); this.fin = setTimeout(() => this.finish(), 1800); }
+      this.publish();
+    }
+    finish() { const s = this.s; s.status = 'over'; s.winners.forEach(w => { const p = s.players.find(x => x.id === w.id); if (p) p.w++; }); this.publish(); }
+    lobby() { clearTimeout(this.fin); this.stop(); Object.assign(this.s, { status: 'lobby', called: [], winners: [], paused: false }); this.publish(); }
+    end() { clearInterval(this.tick); clearTimeout(this.timer); clearTimeout(this.fin); }
+  }
+
+  // ---------- Session ----------
+  let me = null, room = null, host = null, st = null, lastState = 0, marks = new Set(), card = [], shown = '', pings = null, slow = null, claimT = null, toastT = null;
+  const isHost = () => !!host;
+  const screen = id => { ['home', 'connecting', 'lobby', 'play'].forEach(x => { $(x).hidden = x !== id; }); if (shown !== id) { shown = id; window.scrollTo(0, 0); } };
+
+  function begin(sess, saved) {
+    teardown();
+    me = sess; st = null; lastState = 0; shown = '';
+    const remember = { ...sess, at: Date.now() }; tab.set('bingo.session', remember);
+    screen('connecting');
+    $('waitTitle').textContent = sess.host ? 'Setting up your game…' : `Joining ${sess.code}…`; $('waitText').textContent = '';
+    slow = setTimeout(() => { if (!room || !room.up) $('waitText').textContent = 'Waking up the game server. If nobody has played for a while, this can take up to 30 seconds.'; }, 3500);
+    let probing = sess.host && !saved, taken = false, probeT = null;
+    room = new Room(sess.code, {
+      ready() {
+        clearTimeout(slow);
+        if (sess.host) {
+          if (host) return host.publish();
+          if (!probing) { host = new Host(saved, me, sess.code); return host.publish(); }
+          // Make sure nobody else is already using this code.
+          room.send({ t: 'who' }); clearTimeout(probeT);
+          probeT = setTimeout(() => {
+            if (taken) return begin({ ...sess, code: token(4, CODE_ABC) });
+            probing = false; host = new Host(null, me, sess.code); host.publish();
+          }, 1300);
+        } else {
+          hello();
+          slow = setTimeout(() => { if (!st) { $('waitTitle').textContent = `Looking for game ${sess.code}…`; $('waitText').textContent = 'Check the code is right, and ask the host to open Bingo on their screen. You\'ll join as soon as they\'re back.'; } }, 5000);
+        }
+      },
+      msg(m) { if (probing) { if (m.t === 'state') taken = true; return; } onMsg(m); },
+      down() { render(); }
+    });
+    let n = 0;
+    pings = setInterval(() => { if (!host && !sess.host && (!st || ++n % 3 === 0)) hello(); banner(); }, 2700);
+    history.replaceState(null, '', '#' + sess.code);
+  }
+  const hello = () => room && room.send({ t: 'hello', id: me.id, name: me.name, need: !st });
+
+  function teardown() {
+    if (host) host.end(); if (room) room.close();
+    clearInterval(pings); clearTimeout(slow); clearInterval(claimT); host = room = st = null; marks = new Set(); card = [];
+    if ($('result').open) $('result').close();
+    if (wake) { wake.release().catch(() => {}); wake = null; }
+  }
+  function goHome(msg = '') {
+    teardown(); me = null; tab.set('bingo.session', null); disk.set('bingo.last', null);
+    history.replaceState(null, '', location.pathname + location.search);
+    $('homeMsg').textContent = msg; $('rejoin').hidden = true; screen('home');
+  }
+  function leave() {
+    if (host) {
+      if (!confirm('Leave and end the game for everyone?')) return;
+      room.send({ t: 'closed', host: me.id }); disk.set('bingo.host', null);
+    } else {
+      if (st && st.status === 'playing' && !confirm('Leave this game?')) return;
+      if (room) room.send({ t: 'bye', id: me.id });
+    }
+    goHome();
+  }
+
+  function onMsg(m) {
+    if (host) {
+      if (m.t === 'hello') host.hello(m);
+      else if (m.t === 'who') host.publish();
+      else if (m.t === 'bye') host.bye(String(m.id));
+      else if (m.t === 'claim') host.claim(String(m.id), m.salt);
+      else if (m.t === 'state' && m.host === me.id && m.since > host.since) { const c = me.code; goHome(`Game ${c} is now open in another tab.`); }
+      else if (m.t === 'no' && m.to === me.id) refuse(m.why);
+      return;
+    }
+    if (m.t === 'state') { const s = clean(m); if (s) apply(s); }
+    else if (m.t === 'closed' && st && m.host === st.host) goHome('The host ended the game.');
+    else if (m.t === 'no' && m.to === me.id) refuse(m.why);
+  }
+  function refuse(why) {
+    if (why === 'full') goHome('That game is full.');
+    else if (why === 'removed') goHome('The host removed you from the game.');
+    else if (why === 'claim') { clearInterval(claimT); toast('Not a bingo yet. Keep going!'); }
+  }
+  function clean(m) {
+    if (!Array.isArray(m.players) || !Array.isArray(m.called) || !Array.isArray(m.winners)) return null;
+    const str = (v, n) => String(v ?? '').slice(0, n);
+    return {
+      host: str(m.host, 20), since: +m.since || 0, seq: +m.seq || 0, round: +m.round || 0, salt: str(m.salt, 20), nextIn: +m.nextIn || 0, paused: !!m.paused,
+      status: ['lobby', 'playing', 'checking', 'over'].includes(m.status) ? m.status : 'lobby', pattern: m.pattern === 'full' ? 'full' : 'line', speed: +m.speed || 5000,
+      called: m.called.filter(n => Number.isInteger(n) && n > 0 && n < 76).slice(0, 75),
+      winners: m.winners.slice(0, MAX_PLAYERS).map(w => ({ id: str(w.id, 20), name: str(w.name, 14) })),
+      players: m.players.slice(0, MAX_PLAYERS).map(p => ({ id: str(p.id, 20), name: str(p.name, 14), on: !!p.on, r: !!p.r, w: +p.w || 0 }))
+    };
+  }
+
+  // Take in the latest state from the host.
+  function apply(s) {
+    if (st && !host && (s.host !== st.host || s.since < st.since || (s.since === st.since && s.seq <= st.seq))) return;
+    const my = s.players.find(p => p.id === me.id);
+    if (!my) { hello(); return; }
+    const old = st; st = { ...s, called: [...s.called], players: s.players.map(p => ({ ...p })), winners: [...s.winners] }; lastState = Date.now();
+    clearTimeout(slow); disk.set('bingo.last', { ...me, at: Date.now() });
+    const freshRound = !old || old.salt !== s.salt;
+    if (freshRound) {
+      card = s.salt ? cardFor(s.salt, me.id) : [];
+      const kept = [tab, disk].map(b => b.get('bingo.marks')).find(k => k && k.salt === s.salt && k.id === me.id); marks = new Set(kept ? kept.m : []);
+    }
+    const newCall = !freshRound && s.called.length > old.called.length;
+    if ($('auto').checked) autoMark();
+    if (newCall && s.status === 'playing') { const n = s.called.at(-1); $('live').textContent = letterOf(n) + ' ' + n; speak(letterOf(n) + ', ' + n); }
+    if (old && s.status !== 'playing') clearInterval(claimT);
+    if (s.status === 'over' && (!old || old.status !== 'over')) {
+      const won = s.winners.some(w => w.id === me.id);
+      if (won && old) { disk.set('bingo.wins', (disk.get('bingo.wins') || 0) + 1); try { navigator.vibrate && navigator.vibrate([80, 60, 160]); } catch {} }
+    }
+    render(freshRound, newCall); keepAwake();
+  }
+
+  // ---------- Drawing the screens ----------
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const ball = (n, cls = '') => { const b = el('span', 'ball ' + letterOf(n) + ' ' + cls); b.append(el('small', '', letterOf(n)), String(n)); return b; };
+
+  function banner() {
+    if (!me || !room) return;
+    let t = '';
+    if (st && !room.up) t = 'Connection lost. Reconnecting…';
+    else if (st && !host && Date.now() - lastState > 13000) t = 'The host\'s screen is off or they\'ve switched apps. The game carries on when they\'re back.';
+    document.querySelectorAll('[data-banner]').forEach(b => { b.textContent = t; b.hidden = !t; });
+  }
+  function render(fresh, newCall) {
+    banner(); if (!st) return;
+    if (st.status === 'lobby') { if ($('result').open) $('result').close(); renderLobby(); screen('lobby'); }
+    else { renderPlay(fresh, newCall); screen('play'); renderResult(); }
+  }
+  function renderLobby() {
+    $('lobbyCode').textContent = me.code; $('lobbyUrl').textContent = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
+    $('playersTitle').textContent = st.players.length === 1 ? '1 player' : st.players.length + ' players';
+    const ul = $('players'), sig = JSON.stringify([st.players, !!host]);
+    if (ul.dataset.sig !== sig) { ul.dataset.sig = sig; ul.replaceChildren(...st.players.map(p => {
+      const li = el('li', p.on ? '' : 'off'); li.append(el('span', 'nm', p.name));
+      const tags = [p.id === st.host && 'Host', p.id === me.id && 'You', !p.on && 'Away', p.w && (p.w === 1 ? '1 win' : p.w + ' wins')].filter(Boolean);
+      li.append(el('span', 'tag', tags.join(' · ')));
+      if (host && p.id !== me.id) { const x = el('button', '', 'Remove'); x.setAttribute('aria-label', 'Remove ' + p.name); x.onclick = () => host && host.kick(p.id); li.append(x); }
+      return li;
+    })); }
+    $('settings').hidden = $('start').hidden = !host;
+    if (host) {
+      document.querySelectorAll('#settings input').forEach(i => { i.checked = String(st[i.name]) === i.value; });
+      $('start').textContent = st.players.length > 1 ? 'Start the round' : 'Start on my own';
+      $('lobbyNote').textContent = 'Keep this screen open while you play. Your phone calls the numbers for everyone.';
+    } else $('lobbyNote').textContent = `Waiting for the host to start. To win: ${st.pattern === 'full' ? 'a full card' : 'one line'}.`;
+  }
+  let cardSalt = '', barKey = '';
+  function renderPlay(fresh, newCall) {
+    const my = st.players.find(p => p.id === me.id), playing = !!(my && my.r), last = st.called.at(-1);
+    $('playCode').textContent = me.code; $('goal').textContent = st.pattern === 'full' ? 'Full card wins' : 'One line wins';
+    const now = $('now');
+    if (last === undefined) { now.className = 'ball N now'; now.replaceChildren('…'); }
+    else if (now.dataset.n !== st.salt + last) { now.replaceWith(Object.assign(ball(last, 'now' + (newCall ? ' pop' : '')), { id: 'now' })); $('now').dataset.n = st.salt + last; }
+    $('callNote').textContent = last === undefined ? 'Get ready…' : st.status === 'checking' ? `${st.winners[0]?.name} called BINGO!` : st.paused ? 'Paused by the host'
+      : st.called.length === 75 ? 'Every number has been called' : `Number ${st.called.length} of 75`;
+    $('prev').replaceChildren(...st.called.slice(-5, -1).reverse().map(n => ball(n)));
+    const key = [st.salt, st.called.length, st.paused, st.status, st.nextIn > 0].join();
+    if (key !== barKey) {
+      barKey = key; const i = $('timer'); i.getAnimations().forEach(a => a.cancel());
+      if (st.status === 'playing' && st.nextIn > 0) i.animate([{ transform: `scaleX(${Math.min(1, st.nextIn / Math.max(st.speed, st.nextIn))})` }, { transform: 'scaleX(0)' }], { duration: st.nextIn, fill: 'forwards' });
+    }
+    $('mine').hidden = !playing; $('sitout').hidden = playing; if (!playing) $('calledBox').open = true;
+    if (playing && (cardSalt !== st.salt || fresh)) buildCard();
+    if (playing) paintCard();
+    const called = new Set(st.called);
+    $('race').replaceChildren(...st.players.filter(p => p.r && p.id !== me.id).map(p => {
+      const li = el('li'); li.append(el('b', '', p.name), ' ' + (p.on ? toGo(hits(cardFor(st.salt, p.id), called), st.pattern) + ' to go' : 'away')); return li;
+    }));
+    $('hostctl').hidden = !host || st.status !== 'playing'; $('pause').textContent = st.paused ? 'Resume' : 'Pause';
+    const bd = $('board');
+    if (!bd.children.length) for (let r = 0; r < 5; r++) { bd.append(el('b', '', LET[r])); for (let c = 1; c <= 15; c++) bd.append(el('span', '', r * 15 + c)); }
+    bd.querySelectorAll('span').forEach(s => s.classList.toggle('hit', called.has(+s.textContent)));
+  }
+  function buildCard() {
+    cardSalt = st.salt; const tb = $('card'); tb.replaceChildren();
+    for (let r = 0; r < 5; r++) {
+      const tr = el('tr');
+      for (let c = 0; c < 5; c++) {
+        const i = r * 5 + c, td = el('td'), b = el('button', card[i] ? '' : 'free', card[i] || 'FREE');
+        b.style.setProperty('--dx', ((card[i] * 7) % 7) - 3 + 'px'); b.style.setProperty('--dy', ((card[i] * 11) % 5) - 2 + 'px');
+        b.onclick = () => tap(i, b); td.append(b); tr.append(td);
+      }
+      tb.append(tr);
+    }
+  }
+  function myHits() { return hits(card, marks); }
+  function paintCard() {
+    const h = myHits(), line = winning(h, st.pattern);
+    [...$('card').querySelectorAll('button')].forEach((b, i) => {
+      b.classList.toggle('on', h[i]); b.setAttribute('aria-pressed', h[i]);
+      b.setAttribute('aria-label', card[i] ? letterOf(card[i]) + ' ' + card[i] : 'Free square');
+      b.parentNode.classList.toggle('win', !!line && line.includes(i) && st.pattern === 'line');
+    });
+    $('claim').classList.toggle('ready', !!line && st.status === 'playing'); $('claim').disabled = st.status !== 'playing';
+  }
+  function saveMarks() { const v = { salt: st.salt, id: me.id, m: [...marks] }; tab.set('bingo.marks', v); disk.set('bingo.marks', v); }
+  function autoMark() { const c = new Set(st.called); card.forEach(n => { if (n && c.has(n)) marks.add(n); }); saveMarks(); }
+  function tap(i, b) {
+    const n = card[i]; if (!n || !st || st.status !== 'playing') return;
+    if (st.called.includes(n)) marks.add(n);
+    else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); toast(`${letterOf(n)} ${n} hasn't been called yet`); return; }
+    saveMarks(); paintCard();
+  }
+  function toast(t) { $('toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').textContent = ''; }, 2600); }
+
+  function claim() {
+    if (!st || st.status !== 'playing') return;
+    if (!winning(myHits(), st.pattern)) {
+      const missed = winning(hits(card, new Set(st.called)), st.pattern);
+      return toast(missed ? 'So close! You\'ve missed marking a number.' : st.pattern === 'full' ? 'You need every square marked' : 'You need a full line first');
+    }
+    if (host) return host.claim(me.id, st.salt);
+    toast('Checking your card…'); clearInterval(claimT);
+    const m = { t: 'claim', id: me.id, salt: st.salt }; room.send(m); claimT = setInterval(() => room && room.send(m), 1500);
+  }
+  function renderResult() {
+    const d = $('result');
+    if (st.status !== 'over') { if (d.open) d.close(); return; }
+    const names = st.winners.map(w => w.id === me.id ? 'You' : w.name), won = st.winners.some(w => w.id === me.id);
+    $('resTitle').textContent = names.length === 1 ? (won ? 'You win!' : names[0] + ' wins!') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1) + ' win!';
+    $('resSub').textContent = `BINGO after ${st.called.length} numbers`;
+    const w = st.winners.find(x => x.id === me.id) || st.winners[0], t = $('resCard'); t.replaceChildren(); t.hidden = !w;
+    if (w) {
+      const c = cardFor(st.salt, w.id), h = hits(c, new Set(st.called)), line = winning(h, st.pattern) || [], tb = el('tbody');
+      for (let r = 0; r < 5; r++) { const tr = el('tr'); for (let k = 0; k < 5; k++) { const i = r * 5 + k; tr.append(el('td', line.includes(i) ? 'win' : h[i] ? 'hit' : '', c[i] || '★')); } tb.append(tr); }
+      t.append(tb);
+    }
+    $('tally').replaceChildren(...[...st.players].sort((a, b) => b.w - a.w).filter(p => p.w).map(p => { const li = el('li', '', (p.id === me.id ? 'You' : p.name) + ': '); li.append(el('b', '', p.w === 1 ? '1 win' : p.w + ' wins')); return li; }));
+    $('resHost').hidden = !host; $('resWait').hidden = !!host;
+    if (!d.open) d.showModal();
+  }
+
+  // ---------- Voice and keeping the screen on ----------
+  function speak(t) {
+    if (!$('voice').checked || !('speechSynthesis' in window)) return;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .95; speechSynthesis.speak(u); } catch {}
+  }
+  let wake = null;
+  async function keepAwake() {
+    if (wake || !st || document.hidden || !navigator.wakeLock) return;
+    try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch { wake = null; }
+  }
+
+  // ---------- Buttons ----------
+  function getName() {
+    const n = $('name').value.trim().replace(/\s+/g, ' ').slice(0, 14);
+    if (!n) { $('homeMsg').textContent = 'Enter your name first, so the others know who you are.'; $('name').focus(); return null; }
+    try { localStorage.setItem(NAME_KEY, n); } catch {}
+    $('homeMsg').textContent = ''; return n;
+  }
+  const readCode = v => { const m = /#([a-z]{4})\b/i.exec(v); return (m ? m[1] : v.replace(/[^a-z]/gi, '')).toUpperCase(); };
+  $('create').onclick = () => { const name = getName(); if (name) { setVoice(true); begin({ code: token(4, CODE_ABC), id: newId(), name, host: true }); } };
+  $('joinForm').onsubmit = e => {
+    e.preventDefault(); const name = getName(); if (!name) return;
+    const code = readCode($('code').value);
+    if (code.length !== 4) { $('homeMsg').textContent = 'The game code is 4 letters.'; $('code').focus(); return; }
+    setVoice(false); begin({ code, id: newId(), name, host: false });
+  };
+  $('code').oninput = e => { const v = e.target.value; e.target.value = /[#/]/.test(v) ? readCode(v) : v.replace(/[^a-z]/gi, '').toUpperCase().slice(0, 4); };
+  $('waitCancel').onclick = () => goHome();
+  document.querySelectorAll('[data-leave]').forEach(b => { b.onclick = leave; }); $('resLeave').onclick = leave;
+  $('start').onclick = $('again').onclick = () => { speak(' '); host && host.start(); };
+  $('toLobby').onclick = () => host && host.lobby();
+  $('pause').onclick = () => host && host.pause(!host.s.paused);
+  $('end').onclick = () => { if (host && confirm('End this round without a winner?')) host.lobby(); };
+  $('claim').onclick = claim;
+  $('result').addEventListener('cancel', e => e.preventDefault());
+  document.querySelectorAll('#settings input').forEach(i => { i.onchange = () => host && host.set(i.name, i.name === 'speed' ? +i.value : i.value); });
+  // Someone arriving from an invite link wants to join, so put that first.
+  function invited(code) {
+    $('code').value = code; const h = $('home');
+    h.insertBefore($('joinForm'), $('or')); h.insertBefore($('create'), $('or').nextSibling);
+    $('or').textContent = 'or start your own'; $('join').className = 'go'; $('create').className = 'plain full';
+  }
+  const link = () => location.origin + location.pathname + '#' + me.code;
+  async function copy() {
+    try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { prompt('Copy this link:', link()); }
+    setTimeout(() => { $('copy').textContent = 'Copy link'; }, 2000);
+  }
+  $('copy').onclick = copy;
+  $('share').onclick = async () => {
+    if (!navigator.share) return copy();
+    try { await navigator.share({ title: 'Bingo', text: `Join my bingo game! Code: ${me.code}`, url: link() }); } catch {}
+  };
+  const setVoice = d => { const v = disk.get('bingo.voice'); $('voice').checked = v === null ? d : v; };
+  $('voice').onchange = e => { disk.set('bingo.voice', e.target.checked); if (e.target.checked) speak('Voice on'); };
+  $('auto').checked = !!disk.get('bingo.auto');
+  $('auto').onchange = e => { disk.set('bingo.auto', e.target.checked); if (e.target.checked && st && card.length && st.status === 'playing') { autoMark(); paintCard(); } };
+  const INKS = { Pink: '#e0218a', Red: '#e8402a', Orange: '#f08a00', Green: '#1fa34a', Blue: '#2376e5', Purple: '#8b3fd9' };
+  function ink(n) { document.documentElement.style.setProperty('--dab', INKS[n]); disk.set('bingo.ink', n); [...$('inks').children].forEach(b => b.setAttribute('aria-pressed', b.title === n)); }
+  for (const [n, c] of Object.entries(INKS)) { const b = el('button'); b.title = n; b.setAttribute('aria-label', n); b.style.setProperty('--c', c); b.onclick = () => ink(n); $('inks').append(b); }
+  ink(INKS[disk.get('bingo.ink')] ? disk.get('bingo.ink') : 'Pink');
+  [...LET].forEach(l => document.querySelector('.title').append(el('span', 'ball ' + l, l)));
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && room) { room.nudge(); keepAwake(); if (host) host.publish(); else hello(); } });
+  window.addEventListener('online', () => room && room.nudge());
+  window.addEventListener('hashchange', () => { const c = readCode(location.hash); if (!me && c.length === 4) invited(c); });
+
+  // ---------- Start-up: return to a game after a reload ----------
+  const hostSave = s => { const h = disk.get('bingo.host'); return s && s.host && h && h.code === s.code && h.host === s.id ? (({ at, ...r }) => r)(h) : null; };
+  const resume = s => { setVoice(s.host); begin({ code: s.code, id: s.id, name: s.name, host: s.host }, hostSave(s)); };
+  $('name').value = rawName().slice(0, 14);
+  const hash = readCode(location.hash), live = tab.get('bingo.session'), last = disk.get('bingo.last');
+  if (hash.length === 4) invited(hash);
+  if (!CFG.SUPABASE_URL || !window.WebSocket) { $('homeMsg').textContent = 'Live games aren\'t available in this browser.'; $('create').disabled = $('join').disabled = true; }
+  else if (live && (!hash || hash === live.code) && (!live.host || hostSave(live))) resume(live);
+  else if (last && Date.now() - last.at < 2 * 3600e3 && (!last.host || hostSave(last))) { $('rejoin').hidden = false; $('rejoin').textContent = `Return to game ${last.code}`; $('rejoin').onclick = () => resume(last); }
+})();
+</script>
+</body>
+</html>

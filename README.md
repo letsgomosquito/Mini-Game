@@ -1,6 +1,6 @@
 # Game Corner
 
-Free browser games with shared online leaderboards and live multiplayer. No build step and no dependencies; every page is plain HTML.
+Free browser games with shared online leaderboards and live multiplayer. No build step: every page is plain HTML, and the only library (three.js, for 3D) is included in `lib/`.
 
 **Play:** https://gotmosquitolab.dpdns.org/
 
@@ -10,6 +10,8 @@ Free browser games with shared online leaderboards and live multiplayer. No buil
 | `sudoku/` | Sudoku |
 | `canyon-dash/` | Canyon Dash, a 3-lane endless runner |
 | `bingo/` | Bingo, live multiplayer with a shared game code |
+| `cork-the-kraken/` | Cork the Kraken, a 3D party game for 2 to 8 players |
+| `lib/` | Shared code: `room.js` (live multiplayer connection) and three.js 0.160.0 (MIT licence) |
 | `config.js` | Supabase settings shared by all games |
 | `supabase-setup.sql` | Database tables and security rules for the leaderboards |
 
@@ -41,6 +43,15 @@ Free browser games with shared online leaderboards and live multiplayer. No buil
 - Reloading or losing signal doesn't lose your card. If the host's phone goes away, the game waits and carries on when it's back.
 
 How it works: phones talk through Supabase Realtime broadcast channels, so Bingo needs no database tables or SQL, only the settings in `config.js`. The host's browser keeps the turns, draws automatic numbers and checks claims; nothing about a game is stored on a server. Anyone who has a game's code can join it.
+
+## Cork the Kraken
+
+- A kraken is asleep in a barrel with 24 holes, and one of them is secretly ticklish. Players take turns to spin the 3D barrel, choose a hole and push a cork in. Whoever corks the ticklish hole wakes the kraken.
+- For 2 to 8 players, best with 3 to 6. 24 holes share out evenly between 2, 3, 4, 6 or 8 players, and a different player goes first each game.
+- Play on separate phones with a 4-letter code, or pass one phone around.
+- Two ways to finish: "One loser" ends when the kraken wakes; "Last one standing" knocks that player out and brings a new barrel until one is left.
+- Drag to spin, tap a hole, then confirm. On a keyboard, use the arrow keys and Enter.
+- The host's browser keeps the secret hole and never sends it to other phones. Like Bingo, it needs no database tables.
 
 Personal history, best scores and the game in progress are kept in the browser's `localStorage`, so they stay on that device and browser only. Leaderboards are shared by everyone.
 

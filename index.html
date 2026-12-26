@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Game Corner</title>
-<meta name="description" content="Free browser games: Sudoku, Canyon Dash and multiplayer Bingo. Play on phone or desktop, on your own or with friends.">
+<meta name="description" content="Free browser games: Sudoku, Canyon Dash, multiplayer Bingo and Cork the Kraken. Play on phone or desktop, on your own or with friends.">
 <style>
   :root {
     --bg: #f5f1ea; --bg2: #ece5d9; --card: #ffffff; --ink: #1f1a17; --muted: #6f655c; --line: #e2d9cc;
@@ -41,7 +41,7 @@
   .game:active { transform: translateY(-1px) scale(.99); }
   .game:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   .thumb { aspect-ratio: 16 / 10; position: relative; overflow: hidden; }
-  .thumb svg { display: block; width: 100%; height: 100%; }
+  .thumb svg, .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .info { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .info h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; white-space: nowrap; }
@@ -174,6 +174,15 @@
         <div class="row"><h2>Bingo</h2><span class="tag">Multiplayer</span></div>
         <p>Live bingo with friends. Share a 4-letter code, take turns choosing numbers on your own phones, and race to five lines.</p>
         <div class="foot"><span class="mine" id="bingoMine">2 or more players</span><span class="play">Play ›</span></div>
+      </div>
+    </a>
+
+    <a class="game" href="cork-the-kraken/" aria-label="Play Cork the Kraken with friends">
+      <div class="thumb"><img src="cork-the-kraken/thumb.jpg" width="640" height="400" alt="A purple kraken bursting out of a barrel full of corks"></div>
+      <div class="info">
+        <div class="row"><h2>Cork the Kraken</h2><span class="tag">3D</span></div>
+        <p>Spin the 3D barrel, pick a hole and push your cork in. One hole wakes the kraken. Play across phones or pass one around.</p>
+        <div class="foot"><span class="mine">2 to 8 players</span><span class="play">Play ›</span></div>
       </div>
     </a>
 
